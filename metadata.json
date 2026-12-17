@@ -1,0 +1,6 @@
+{
+  "name": "markIt — Bookmark Vault",
+  "description": "A warm editorial bookmark library to categorize, tag, search, and sync your saved links across devices with Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

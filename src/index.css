@@ -1,0 +1,164 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-logo: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #f8f9fa;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f3f5;
+  --color-pearl: #f4f5f6;
+  --color-border-hairline: #e5e8eb;
+  --color-divider-soft: #e5e8eb;
+  --color-ink: #04111d;
+  --color-ink-muted: #646d75;
+  --color-ink-secondary: #353840;
+  --color-forest: #0086ff;
+  --color-forest-hover: #0073e6;
+  --color-forest-border: transparent;
+  --color-on-forest: #ffffff;
+  --color-forest-soft: rgba(0, 134, 255, 0.1);
+  --color-accent-ink: #0086ff;
+  --color-focus-ring: #0086ff;
+  --color-danger: #d70015;
+  --color-danger-fill: #d70015;
+  --color-danger-soft: rgba(215, 0, 21, 0.08);
+  --color-backdrop: rgba(4, 17, 29, 0.48);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-canvas: #101011;
+  --color-surface: #18191c;
+  --color-surface-subtle: #202225;
+  --color-pearl: #202225;
+  --color-border-hairline: #2d3139;
+  --color-divider-soft: #2d3139;
+  --color-ink: #ffffff;
+  --color-ink-muted: #8a939b;
+  --color-ink-secondary: #c3c8ce;
+  --color-forest: #0086ff;
+  --color-forest-hover: #1a94ff;
+  --color-forest-border: rgba(255, 255, 255, 0.14);
+  --color-on-forest: #ffffff;
+  --color-forest-soft: rgba(0, 134, 255, 0.16);
+  --color-accent-ink: #0086ff;
+  --color-focus-ring: #0086ff;
+  --color-danger: #ff6961;
+  --color-danger-fill: #d70015;
+  --color-danger-soft: rgba(255, 69, 58, 0.16);
+  --color-backdrop: rgba(0, 0, 0, 0.72);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  * {
+    scrollbar-width: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  html.dark body {
+    letter-spacing: 0.01em;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes formFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-modal-backdrop {
+  animation: modalBackdropIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-panel {
+  animation: modalPanelIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-form-in {
+  animation: formFadeSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
