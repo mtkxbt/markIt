@@ -1,5 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, Eye, EyeOff, Loader2, Moon, Sun } from 'lucide-react';
+import { copyTextToClipboard } from '../lib/clipboard.ts';
 import { isSupabaseConfigured, supabase } from '../lib/supabase.ts';
 
 export type AuthMode = 'signin' | 'signup' | 'forgot' | 'recovery';
@@ -9,16 +10,50 @@ interface AuthGateProps {
   onToggleTheme: () => void;
   recoveryMode?: boolean;
   onRecoveryComplete?: () => void;
+  onCancelRecovery?: () => void;
 }
 
 const ENV_SNIPPET = `VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY`;
+
+interface PasswordRule {
+  label: string;
+  met: boolean;
+}
+
+function PasswordRuleList({ rules }: { rules: PasswordRule[] }) {
+  return (
+    <ul className="space-y-1.5 pt-0.5">
+      {rules.map((rule) => (
+        <li
+          key={rule.label}
+          className={`flex items-center gap-2 text-xs ${
+            rule.met ? 'text-[var(--color-ink)]' : 'text-[var(--color-ink-muted)]'
+          }`}
+        >
+          <span
+            className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full transition-colors ${
+              rule.met
+                ? 'bg-[var(--color-forest)] text-[var(--color-on-forest)]'
+                : 'border border-[var(--color-border-hairline)] bg-[var(--color-surface-subtle)] text-transparent'
+            }`}
+            aria-hidden="true"
+          >
+            <Check className="h-2.5 w-2.5" strokeWidth={3} />
+          </span>
+          <span>{rule.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function AuthGate({
   theme,
   onToggleTheme,
   recoveryMode = false,
   onRecoveryComplete,
+  onCancelRecovery,
 }: AuthGateProps) {
   const [mode, setMode] = useState<AuthMode>(recoveryMode ? 'recovery' : 'signin');
   const [email, setEmail] = useState('');
@@ -29,6 +64,15 @@ export function AuthGate({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedEnv, setCopiedEnv] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeMode: AuthMode = recoveryMode ? 'recovery' : mode;
 
@@ -58,14 +102,29 @@ export function AuthGate({
     return passwordRules.every((rule) => rule.met);
   }, [activeMode, email, password, passwordRules]);
 
+  const switchMode = (nextMode: AuthMode) => {
+    setMode(nextMode);
+    setError(null);
+    setNotice(null);
+    setPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+  };
+
   const handleCopyEnv = async () => {
-    try {
-      await navigator.clipboard.writeText(ENV_SNIPPET);
-      setCopiedEnv(true);
-      window.setTimeout(() => setCopiedEnv(false), 2400);
-    } catch {
+    const ok = await copyTextToClipboard(ENV_SNIPPET);
+    if (!ok) {
       setError('Could not copy automatically. Copy the keys manually above.');
+      return;
     }
+    setCopiedEnv(true);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopiedEnv(false);
+    }, 2400);
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -107,10 +166,15 @@ export function AuthGate({
           redirectTo: window.location.origin,
         });
         if (resetError) throw resetError;
-        setNotice('Password reset link sent. Check your email.');
+        setNotice('Check email');
       } else if (activeMode === 'recovery') {
         const { error: updateError } = await supabase.auth.updateUser({ password });
-        if (updateError) throw updateError;
+        if (updateError) {
+          if (updateError.message.toLowerCase().includes('should be different from the old password')) {
+            throw new Error('New one should be different from old.');
+          }
+          throw updateError;
+        }
         setPassword('');
         setConfirmPassword('');
         setMode('signin');
@@ -124,7 +188,7 @@ export function AuthGate({
   };
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--color-canvas)] px-4 py-12">
+    <main className="relative flex min-h-screen min-h-dvh w-full flex-col items-center justify-center bg-[var(--color-canvas)] px-4 py-12">
       {/* Top-right Theme Switch */}
       <div className="fixed right-4 top-4 z-20">
         <button
@@ -142,7 +206,7 @@ export function AuthGate({
       </div>
 
       {/* Centered Card */}
-      <div className="animate-modal-panel w-full max-w-sm rounded-[18px] border border-[var(--color-border-hairline)] bg-[var(--color-surface)] p-7 sm:p-8">
+      <div className="animate-modal-panel my-auto w-full max-w-sm rounded-[18px] border border-[var(--color-border-hairline)] bg-[var(--color-surface)] p-7 sm:p-8">
         <div className="mb-6 text-center">
           <h1 className="font-logo text-[21px] font-semibold tracking-[-0.02em] text-[var(--color-ink)]">
             markIt
@@ -203,7 +267,7 @@ export function AuthGate({
             {notice && (
               <div
                 role="status"
-                className="mb-4 rounded-[11px] bg-[var(--color-forest-soft)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-ink)]"
+                className="mb-4 rounded-[11px] bg-[var(--color-forest-soft)] px-3.5 py-2.5 text-center text-xs leading-relaxed text-[var(--color-ink)]"
               >
                 {notice}
               </div>
@@ -225,35 +289,41 @@ export function AuthGate({
               )}
 
               {activeMode !== 'forgot' && (
-                <div className="relative">
-                  <input
-                    id="auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    aria-label={activeMode === 'recovery' ? 'New password' : 'Password'}
-                    required
-                    autoComplete={activeMode === 'signin' ? 'current-password' : 'new-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={activeMode === 'recovery' ? 'New password' : 'Password'}
-                    className="w-full h-11 rounded-[11px] border border-[var(--color-border-hairline)] bg-[var(--color-canvas)]/45 px-3.5 pr-10 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-focus-ring)] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)]"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
+                <div className="space-y-2">
+                  <div className="relative">
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
+                      aria-label={activeMode === 'recovery' ? 'New password' : 'Password'}
+                      required
+                      autoComplete={activeMode === 'signin' ? 'current-password' : 'new-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={activeMode === 'recovery' ? 'New password' : 'Password'}
+                      className="w-full h-11 rounded-[11px] border border-[var(--color-border-hairline)] bg-[var(--color-canvas)]/45 px-3.5 pr-10 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-focus-ring)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)]"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+
+                  {(activeMode === 'signup' || activeMode === 'recovery') && (
+                    <PasswordRuleList rules={passwordRules.slice(0, 3)} />
+                  )}
                 </div>
               )}
 
               {(activeMode === 'signup' || activeMode === 'recovery') && (
-                <>
+                <div className="space-y-2">
                   <input
                     id="auth-confirm-password"
                     type={showPassword ? 'text' : 'password'}
@@ -266,29 +336,8 @@ export function AuthGate({
                     className="w-full h-11 rounded-[11px] border border-[var(--color-border-hairline)] bg-[var(--color-canvas)]/45 px-3.5 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-focus-ring)] focus:outline-none"
                   />
 
-                  <ul className="space-y-1.5 pt-1">
-                    {passwordRules.map((rule) => (
-                      <li
-                        key={rule.label}
-                        className={`flex items-center gap-2 text-xs ${
-                          rule.met ? 'text-[var(--color-ink)]' : 'text-[var(--color-ink-muted)]'
-                        }`}
-                      >
-                        <span
-                          className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full transition-colors ${
-                            rule.met
-                              ? 'bg-[var(--color-forest)] text-[var(--color-on-forest)]'
-                              : 'border border-[var(--color-border-hairline)] bg-[var(--color-surface-subtle)] text-transparent'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                        </span>
-                        <span>{rule.label}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
+                  <PasswordRuleList rules={passwordRules.slice(3)} />
+                </div>
               )}
 
               <button
@@ -303,47 +352,40 @@ export function AuthGate({
                 ) : activeMode === 'signup' ? (
                   'Create account'
                 ) : activeMode === 'forgot' ? (
-                  'Send reset link'
+                  'Reset'
                 ) : (
-                  'Update password'
+                  'Update'
                 )}
               </button>
             </form>
 
-            {activeMode !== 'recovery' && (
-              <div
-                className={`mt-5 flex items-center gap-3 border-t border-[var(--color-border-hairline)] pt-4 text-xs text-[var(--color-ink-muted)] ${
-                  activeMode === 'signin' ? 'justify-between' : 'justify-center'
-                }`}
-              >
-                {activeMode === 'signin' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('forgot');
-                      setError(null);
-                      setNotice(null);
-                    }}
-                    className="min-h-[36px] font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)] active:scale-95"
-                  >
-                    Forgot password?
-                  </button>
-                )}
+            <div
+              className={`mt-5 flex items-center gap-3 border-t border-[var(--color-border-hairline)] pt-4 text-xs text-[var(--color-ink-muted)] ${
+                activeMode === 'signin' ? 'justify-between' : 'justify-center'
+              }`}
+            >
+              {activeMode === 'signin' && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
-                    setError(null);
-                    setNotice(null);
-                    setPassword('');
-                    setConfirmPassword('');
-                  }}
-                  className="min-h-[36px] font-semibold text-[var(--color-accent-ink)] transition-colors hover:text-[var(--color-forest-hover)] active:scale-95"
+                  onClick={() => switchMode('forgot')}
+                  className="min-h-[36px] font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)] active:scale-95"
                 >
-                  {activeMode === 'signin' ? 'Create an account' : 'Back to sign in'}
+                  Forgot password?
                 </button>
-              </div>
-            )}
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeMode === 'recovery') {
+                    onCancelRecovery?.();
+                  }
+                  switchMode(activeMode === 'signin' ? 'signup' : 'signin');
+                }}
+                className="min-h-[36px] font-semibold text-[var(--color-accent-ink)] transition-colors hover:text-[var(--color-forest-hover)] active:scale-95"
+              >
+                {activeMode === 'signin' ? 'Create an account' : 'Back to sign in'}
+              </button>
+            </div>
           </>
         )}
       </div>

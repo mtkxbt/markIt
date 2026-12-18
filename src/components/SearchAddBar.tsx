@@ -1,14 +1,21 @@
-import { useRef } from 'react';
+import { useRef, type RefObject } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 
 interface SearchAddBarProps {
   query: string;
   onQueryChange: (value: string) => void;
   onAddClick: () => void;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
 }
 
-export function SearchAddBar({ query, onQueryChange, onAddClick }: SearchAddBarProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function SearchAddBar({
+  query,
+  onQueryChange,
+  onAddClick,
+  searchInputRef,
+}: SearchAddBarProps) {
+  const internalRef = useRef<HTMLInputElement>(null);
+  const inputRef = searchInputRef ?? internalRef;
 
   return (
     <div className="flex items-center justify-end gap-3">
@@ -25,12 +32,17 @@ export function SearchAddBar({ query, onQueryChange, onAddClick }: SearchAddBarP
           id="bookmark-search"
           type="text"
           role="searchbox"
+          title="Search (/)"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape' && query) {
+            if (e.key === 'Escape') {
               e.preventDefault();
-              onQueryChange('');
+              if (query) {
+                onQueryChange('');
+              } else {
+                inputRef.current?.blur();
+              }
             }
           }}
           placeholder="Search"
@@ -55,7 +67,7 @@ export function SearchAddBar({ query, onQueryChange, onAddClick }: SearchAddBarP
         type="button"
         onClick={onAddClick}
         aria-label="Add Bookmark"
-        title="Add Bookmark"
+        title="Add Bookmark (N)"
         className="flex h-11 w-11 shrink-0 items-center justify-center text-[var(--color-on-forest)] bg-[var(--color-forest)] hover:bg-[var(--color-forest-hover)] border border-[var(--color-forest-border)] rounded-full transition-colors active:scale-95"
       >
         <Plus className="w-5 h-5" aria-hidden="true" />

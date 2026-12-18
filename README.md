@@ -34,7 +34,7 @@
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/<YOUR_GITHUB_USERNAME>/markit.git
+git clone https://github.com/mtkxbt/markit.git
 cd markit
 ```
 

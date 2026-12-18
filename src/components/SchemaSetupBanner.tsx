@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw } from 'lucide-react';
+import { copyTextToClipboard } from '../lib/clipboard.ts';
 import { SUPABASE_SCHEMA_SQL } from '../lib/schemaSql.ts';
 
 interface SchemaSetupBannerProps {
@@ -8,15 +9,27 @@ interface SchemaSetupBannerProps {
 
 export function SchemaSetupBanner({ onRetry }: SchemaSetupBannerProps) {
   const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(SUPABASE_SCHEMA_SQL);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
-    } catch {
-      // Clipboard blocked in some contexts; user can still read supabase/schema.sql
+    const ok = await copyTextToClipboard(SUPABASE_SCHEMA_SQL);
+    if (!ok) return;
+    setCopied(true);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
     }
+    copiedTimerRef.current = window.setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopied(false);
+    }, 2400);
   };
 
   return (

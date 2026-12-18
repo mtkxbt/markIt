@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Star } from 'lucide-react';
+import { AlertTriangle, Star } from 'lucide-react';
 import { formatSupabaseError } from '../lib/bookmarkService.ts';
-import { normalizeBookmarkUrl } from '../lib/urlUtils.ts';
+import {
+  buildUrlDuplicateIndex,
+  findDuplicateBookmark,
+  normalizeBookmarkUrl,
+} from '../lib/urlUtils.ts';
 import type { Bookmark, BookmarkInput, Category } from '../types/bookmark.ts';
 import { SelectDropdown, type SelectOption } from './SelectDropdown.tsx';
 import { VaultModalShell } from './VaultModalShell.tsx';
@@ -9,18 +13,22 @@ import { VaultModalShell } from './VaultModalShell.tsx';
 interface BookmarkModalProps {
   isOpen: boolean;
   editingBookmark: Bookmark | null;
+  existingBookmarks: Bookmark[];
   categories: Category[];
   defaultCategoryId: string | null;
   onClose: () => void;
+  onEditExisting?: (bookmark: Bookmark) => void;
   onSave: (input: BookmarkInput, editingId?: string) => Promise<void>;
 }
 
 export function BookmarkModal({
   isOpen,
   editingBookmark,
+  existingBookmarks,
   categories,
   defaultCategoryId,
   onClose,
+  onEditExisting,
   onSave,
 }: BookmarkModalProps) {
   const [urlInput, setUrlInput] = useState('');
@@ -55,6 +63,16 @@ export function BookmarkModal({
     [categories],
   );
 
+  const duplicateIndex = useMemo(
+    () => buildUrlDuplicateIndex(existingBookmarks),
+    [existingBookmarks],
+  );
+
+  const duplicateBookmark = useMemo(
+    () => findDuplicateBookmark(urlInput, duplicateIndex, editingBookmark?.id),
+    [urlInput, duplicateIndex, editingBookmark?.id],
+  );
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -80,7 +98,7 @@ export function BookmarkModal({
           title: cleanTitle.slice(0, 160),
           note: note.trim().slice(0, 500),
           category_id: categoryId || null,
-          tags: [],
+          tags: editingBookmark?.tags ?? [],
           is_favorite: isFavorite,
         },
         editingBookmark?.id,
@@ -119,17 +137,48 @@ export function BookmarkModal({
         </button>
       }
     >
-      <input
-        id="bm-url"
-        type="text"
-        aria-label="URL"
-        required
-        autoFocus
-        value={urlInput}
-        onChange={(e) => setUrlInput(e.target.value)}
-        placeholder="URL"
-        className="w-full h-11 px-3.5 text-[14px] font-mono bg-[var(--color-canvas)]/45 border border-[var(--color-border-hairline)] rounded-[11px] text-[var(--color-ink)] placeholder:font-sans placeholder:text-[15px] placeholder:text-[var(--color-ink-muted)]/70 focus:outline-none focus:border-[var(--color-focus-ring)]"
-      />
+      <div className="space-y-2">
+        <input
+          id="bm-url"
+          type="text"
+          aria-label="URL"
+          required
+          autoFocus
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          placeholder="URL"
+          className="w-full h-11 px-3.5 text-[14px] font-mono bg-[var(--color-canvas)]/45 border border-[var(--color-border-hairline)] rounded-[11px] text-[var(--color-ink)] placeholder:font-sans placeholder:text-[15px] placeholder:text-[var(--color-ink-muted)]/70 focus:outline-none focus:border-[var(--color-focus-ring)]"
+        />
+
+        {duplicateBookmark && (
+          <div
+            role="status"
+            className="animate-form-in flex items-center justify-between gap-2.5 rounded-[11px] border border-[var(--color-border-hairline)] bg-[var(--color-surface-subtle)] px-3 py-2 text-xs text-[var(--color-ink-muted)]"
+          >
+            <div className="min-w-0 flex items-center gap-2">
+              <AlertTriangle
+                className="h-3.5 w-3.5 shrink-0 text-[var(--color-accent-ink)]"
+                aria-hidden="true"
+              />
+              <span className="truncate">
+                Already saved as{' '}
+                <span className="font-medium text-[var(--color-ink)]">
+                  “{duplicateBookmark.title}”
+                </span>
+              </span>
+            </div>
+            {onEditExisting && (
+              <button
+                type="button"
+                onClick={() => onEditExisting(duplicateBookmark)}
+                className="shrink-0 font-semibold text-[var(--color-accent-ink)] hover:text-[var(--color-forest-hover)] transition-colors active:scale-95 whitespace-nowrap"
+              >
+                Edit existing
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       <input
         id="bm-title"
@@ -156,12 +205,12 @@ export function BookmarkModal({
 
       <textarea
         id="bm-note"
-        aria-label="Note (optional)"
+        aria-label="Note (Optional)"
         rows={2}
         maxLength={500}
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="Note (optional)"
+        placeholder="Note (Optional)"
         className="w-full px-3.5 py-2.5 text-[15px] bg-[var(--color-canvas)]/45 border border-[var(--color-border-hairline)] rounded-[11px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:outline-none focus:border-[var(--color-focus-ring)] resize-none"
       />
     </VaultModalShell>

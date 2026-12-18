@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { AuthGate } from './components/AuthGate.tsx';
 import { BackToTopButton } from './components/BackToTopButton.tsx';
@@ -16,6 +16,10 @@ import { useEscapeKey } from './hooks/useEscapeKey.ts';
 import { useTheme } from './hooks/useTheme.ts';
 import { useToasts } from './hooks/useToasts.ts';
 import { useVaultLibrary } from './hooks/useVaultLibrary.ts';
+import { useVaultShortcuts } from './hooks/useVaultShortcuts.ts';
+import { copyTextToClipboard } from './lib/clipboard.ts';
+import { RLS_FIX_SQL } from './lib/schemaSql.ts';
+import { getSafeExternalUrl } from './lib/urlUtils.ts';
 import type { Bookmark, ScopeFilter } from './types/bookmark.ts';
 
 export default function App() {
@@ -31,6 +35,7 @@ export default function App() {
   const [editingBookmark, setEditingBookmark] = useState<Bookmark | null>(null);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Bookmark | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const handleCategoryRemoved = useCallback((deletedId: string) => {
     setSelectedCategoryId((prev) => (prev === deletedId ? null : prev));
@@ -61,6 +66,33 @@ export default function App() {
   });
 
   useEscapeKey(mobileRailOpen, () => setMobileRailOpen(false));
+
+  const shortcutsEnabled = Boolean(
+    authReady &&
+      user &&
+      !recoveryMode &&
+      !schemaMissing &&
+      !bookmarkModalOpen &&
+      !categoryModalOpen &&
+      !pendingDelete &&
+      !mobileRailOpen,
+  );
+
+  const handleFocusSearch = useCallback(() => {
+    searchInputRef.current?.focus();
+    searchInputRef.current?.select();
+  }, []);
+
+  const handleOpenAddBookmark = useCallback(() => {
+    setEditingBookmark(null);
+    setBookmarkModalOpen(true);
+  }, []);
+
+  useVaultShortcuts({
+    enabled: shortcutsEnabled,
+    onFocusSearch: handleFocusSearch,
+    onAddBookmark: handleOpenAddBookmark,
+  });
 
   const categoriesById = useMemo(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -111,13 +143,11 @@ export default function App() {
       return true;
     });
 
-    const now = Date.now();
     return [...filtered].sort((a, b) => {
       const aTime = Date.parse(a.created_at);
       const bTime = Date.parse(b.created_at);
-      if (!Number.isNaN(aTime) && !Number.isNaN(bTime)) {
-        const diff = Math.abs(now - aTime) - Math.abs(now - bTime);
-        if (diff !== 0) return diff;
+      if (!Number.isNaN(aTime) && !Number.isNaN(bTime) && bTime !== aTime) {
+        return bTime - aTime;
       }
       return b.created_at.localeCompare(a.created_at);
     });
@@ -144,6 +174,15 @@ export default function App() {
     await removeBookmark(target);
   };
 
+  const handleCopyLink = useCallback(
+    async (bookmark: Bookmark) => {
+      const link = getSafeExternalUrl(bookmark.url) ?? bookmark.url;
+      const ok = await copyTextToClipboard(link);
+      pushToast(ok ? 'Link copied.' : 'Could not copy link.', ok ? 'success' : 'error');
+    },
+    [pushToast],
+  );
+
   if (!authReady) {
     return <AuthLoadingSkeleton />;
   }
@@ -156,7 +195,11 @@ export default function App() {
         recoveryMode={recoveryMode}
         onRecoveryComplete={() => {
           clearRecoveryMode();
-          pushToast('Password updated.');
+          pushToast('Password changed.');
+        }}
+        onCancelRecovery={() => {
+          clearRecoveryMode();
+          void signOut();
         }}
       />
     );
@@ -172,7 +215,6 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenLibrary={() => setMobileRailOpen(true)}
-        onOpenCategoryManager={() => setCategoryModalOpen(true)}
         onSelectAll={handleResetFilters}
       />
 
@@ -238,10 +280,8 @@ export default function App() {
           <SearchAddBar
             query={searchQuery}
             onQueryChange={setSearchQuery}
-            onAddClick={() => {
-              setEditingBookmark(null);
-              setBookmarkModalOpen(true);
-            }}
+            onAddClick={handleOpenAddBookmark}
+            searchInputRef={searchInputRef}
           />
 
           {/* Inline Error Alert */}
@@ -256,10 +296,12 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      void navigator.clipboard.writeText(
-                        "grant usage on schema public to anon, authenticated;\ngrant select, insert, update, delete on public.categories, public.bookmarks to authenticated;\nnotify pgrst, 'reload schema';",
+                      void copyTextToClipboard(RLS_FIX_SQL).then((ok) =>
+                        pushToast(
+                          ok ? 'Fix SQL copied to clipboard.' : 'Could not copy SQL automatically.',
+                          ok ? 'success' : 'error',
+                        ),
                       );
-                      pushToast('Fix SQL copied to clipboard.');
                     }}
                     className="px-3.5 py-1.5 text-xs font-semibold bg-[var(--color-forest)] text-[var(--color-on-forest)] hover:bg-[var(--color-forest-hover)] border border-[var(--color-forest-border)] rounded-full transition-colors active:scale-95 whitespace-nowrap"
                   >
@@ -302,6 +344,7 @@ export default function App() {
                 setSelectedCategoryId(catId);
               }}
               onToggleFavorite={(bm) => void toggleFavorite(bm)}
+              onCopyLink={(bm) => void handleCopyLink(bm)}
               onEdit={(bm) => {
                 setEditingBookmark(bm);
                 setBookmarkModalOpen(true);
@@ -316,12 +359,14 @@ export default function App() {
       <BookmarkModal
         isOpen={bookmarkModalOpen}
         editingBookmark={editingBookmark}
+        existingBookmarks={bookmarks}
         categories={categories}
         defaultCategoryId={selectedCategoryId}
         onClose={() => {
           setBookmarkModalOpen(false);
           setEditingBookmark(null);
         }}
+        onEditExisting={(existing) => setEditingBookmark(existing)}
         onSave={saveBookmark}
       />
 

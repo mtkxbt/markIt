@@ -89,3 +89,6 @@ end $$;
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on public.categories, public.bookmarks to authenticated;
 notify pgrst, 'reload schema';`;
+
+export const RLS_FIX_SQL =
+  "grant usage on schema public to anon, authenticated;\ngrant select, insert, update, delete on public.categories, public.bookmarks to authenticated;\nnotify pgrst, 'reload schema';";

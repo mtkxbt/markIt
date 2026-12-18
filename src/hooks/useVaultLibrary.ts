@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import {
   createBookmark,
@@ -20,7 +20,13 @@ interface UseVaultLibraryOptions {
 }
 
 function sortCategoriesByName(list: Category[]): Category[] {
-  return [...list].sort((a, b) => a.name.localeCompare(b.name));
+  return [...list].sort((a, b) => {
+    const cmp = a.name.localeCompare(b.name, undefined, {
+      sensitivity: 'base',
+      numeric: true,
+    });
+    return cmp !== 0 ? cmp : a.name.localeCompare(b.name);
+  });
 }
 
 export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryOptions) {
@@ -34,6 +40,8 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
   const [hasLoadedVault, setHasLoadedVault] = useState(false);
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadSeqRef = useRef(0);
 
   useEffect(() => {
     if (!supabase) {
@@ -63,8 +71,10 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
       setUser(session?.user ?? null);
       setAuthReady(true);
       if (!session?.user) {
+        loadSeqRef.current += 1;
         setCategories([]);
         setBookmarks([]);
+        setLoadingData(false);
         setHasLoadedVault(false);
         setSchemaMissing(false);
       }
@@ -77,14 +87,17 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
   }, []);
 
   const loadLibrary = useCallback(async (userId: string) => {
+    const seq = ++loadSeqRef.current;
     setLoadingData(true);
     setErrorMessage(null);
     setSchemaMissing(false);
     try {
       const data = await fetchLibraryData(userId);
-      setCategories(data.categories);
+      if (seq !== loadSeqRef.current) return;
+      setCategories(sortCategoriesByName(data.categories));
       setBookmarks(data.bookmarks);
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       if (isSchemaMissingError(err)) {
         setSchemaMissing(true);
       } else {
@@ -93,8 +106,10 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
         );
       }
     } finally {
-      setLoadingData(false);
-      setHasLoadedVault(true);
+      if (seq === loadSeqRef.current) {
+        setLoadingData(false);
+        setHasLoadedVault(true);
+      }
     }
   }, []);
 
@@ -177,7 +192,7 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
       if (!user) return;
       setErrorMessage(null);
       if (editingId) {
-        const updated = await updateBookmark(editingId, input);
+        const updated = await updateBookmark(user.id, editingId, input);
         setBookmarks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
         onToast('Bookmark edited.');
       } else {
@@ -193,12 +208,13 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
 
   const toggleFavorite = useCallback(
     async (bookmark: Bookmark) => {
+      if (!user) return;
       const nextFav = !bookmark.is_favorite;
       setBookmarks((prev) =>
         prev.map((b) => (b.id === bookmark.id ? { ...b, is_favorite: nextFav } : b)),
       );
       try {
-        const updated = await updateBookmark(bookmark.id, { is_favorite: nextFav });
+        const updated = await updateBookmark(user.id, bookmark.id, { is_favorite: nextFav });
         setBookmarks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
       } catch (err) {
         setBookmarks((prev) =>
@@ -209,14 +225,15 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
         onToast(message, 'error');
       }
     },
-    [onToast],
+    [user, onToast],
   );
 
   const removeBookmark = useCallback(
     async (target: Bookmark) => {
+      if (!user) return;
       setBookmarks((prev) => prev.filter((b) => b.id !== target.id));
       try {
-        await deleteBookmark(target.id);
+        await deleteBookmark(user.id, target.id);
         onToast('Bookmark deleted.');
       } catch (err) {
         setBookmarks((prev) => [target, ...prev]);
@@ -225,7 +242,7 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
         onToast(message, 'error');
       }
     },
-    [onToast],
+    [user, onToast],
   );
 
   const createCategoryItem = useCallback(
@@ -243,18 +260,20 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
 
   const renameCategoryItem = useCallback(
     async (categoryId: string, name: string) => {
-      const updated = await renameCategory(categoryId, name);
+      if (!user) throw new Error('You must be signed in.');
+      const updated = await renameCategory(user.id, categoryId, name);
       setCategories((prev) =>
         sortCategoriesByName(prev.map((c) => (c.id === updated.id ? updated : c))),
       );
       onToast('Category renamed.');
     },
-    [onToast],
+    [user, onToast],
   );
 
   const removeCategoryItem = useCallback(
     async (categoryId: string) => {
-      await deleteCategory(categoryId);
+      if (!user) throw new Error('You must be signed in.');
+      await deleteCategory(user.id, categoryId);
       setCategories((prev) => prev.filter((c) => c.id !== categoryId));
       onCategoryRemoved(categoryId);
       setBookmarks((prev) =>
@@ -262,7 +281,7 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
       );
       onToast('Category deleted.');
     },
-    [onCategoryRemoved, onToast],
+    [user, onCategoryRemoved, onToast],
   );
 
   const signOut = useCallback(async () => {

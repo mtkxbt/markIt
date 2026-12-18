@@ -1,3 +1,5 @@
+import type { Bookmark } from '../types/bookmark.ts';
+
 export interface NormalizedUrlResult {
   valid: boolean;
   url: string;
@@ -60,6 +62,47 @@ export function normalizeBookmarkUrl(rawInput: string): NormalizedUrlResult {
       error: 'Please enter a valid web address.',
     };
   }
+}
+
+export function getUrlComparisonKey(rawInput: string): string | null {
+  const normalized = normalizeBookmarkUrl(rawInput);
+  if (!normalized.valid) return null;
+
+  try {
+    const parsed = new URL(normalized.url);
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    const port = parsed.port ? `:${parsed.port}` : '';
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    return `${host}${port}${pathname}${parsed.search}`;
+  } catch {
+    return null;
+  }
+}
+
+export function buildUrlDuplicateIndex(bookmarks: Bookmark[]): Map<string, Bookmark> {
+  const index = new Map<string, Bookmark>();
+  for (const bookmark of bookmarks) {
+    const key = getUrlComparisonKey(bookmark.url);
+    if (key && !index.has(key)) {
+      index.set(key, bookmark);
+    }
+  }
+  return index;
+}
+
+export function findDuplicateBookmark(
+  rawInput: string,
+  duplicateIndex: Map<string, Bookmark>,
+  excludeId?: string,
+): Bookmark | null {
+  const targetKey = getUrlComparisonKey(rawInput);
+  if (!targetKey) return null;
+
+  const match = duplicateIndex.get(targetKey);
+  if (!match || (excludeId && match.id === excludeId)) {
+    return null;
+  }
+  return match;
 }
 
 export function getSafeExternalUrl(rawUrl: string): string | null {

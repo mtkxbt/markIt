@@ -88,17 +88,17 @@ export function TaxonomyRail({
         </section>
 
         {/* Categories */}
-        <section className="pt-4 border-t border-[var(--color-border-hairline)]">
-          {categories.length === 0 ? (
-            <button
-              type="button"
-              onClick={onOpenCategoryManager}
-              className="w-full flex items-center gap-2 px-3 py-2 text-[14px] font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-accent-ink)] border border-dashed border-[var(--color-border-hairline)] rounded-[11px] transition-colors active:scale-95"
-            >
-              <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Create category</span>
-            </button>
-          ) : (
+        <section className="pt-4 border-t border-[var(--color-border-hairline)] space-y-2">
+          <button
+            type="button"
+            onClick={onOpenCategoryManager}
+            className="w-full flex items-center gap-2 px-3 py-2 text-[14px] font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-accent-ink)] border border-dashed border-[var(--color-border-hairline)] rounded-[11px] transition-colors active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Create category</span>
+          </button>
+
+          {categories.length > 0 && (
             <div className="space-y-1">
               {categories.map((cat) => {
                 const isSelected = selectedCategoryId === cat.id;

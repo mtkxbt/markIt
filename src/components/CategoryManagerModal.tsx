@@ -33,6 +33,7 @@ export function CategoryManagerModal({
     if (!isOpen) return;
     setError(null);
     setEditingId(null);
+    setEditingName('');
     setNewName('');
   }, [isOpen]);
 
@@ -132,6 +133,8 @@ export function CategoryManagerModal({
                           e.preventDefault();
                           void handleRenameSubmit(cat.id);
                         } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          e.stopPropagation();
                           setEditingId(null);
                         }
                       }}

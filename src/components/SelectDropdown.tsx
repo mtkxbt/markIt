@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { useOutsideClick } from '../hooks/useOutsideClick.ts';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -46,12 +47,14 @@ export function SelectDropdown<T extends string = string>({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
+  const outsideRefs = useMemo(() => [containerRef, menuRef], []);
   const listboxId = useId();
 
   const selectedOption = options.find((opt) => opt.value === value);
   const displayAsPlaceholder = showPlaceholderWhenEmpty && !value;
 
   const close = useCallback(() => setOpen(false), []);
+  useOutsideClick(open, outsideRefs, close);
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -81,17 +84,6 @@ export function SelectDropdown<T extends string = string>({
   useEffect(() => {
     if (!open) return;
 
-    const handleOutside = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node;
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(target) &&
-        (!menuRef.current || !menuRef.current.contains(target))
-      ) {
-        close();
-      }
-    };
-
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -102,15 +94,11 @@ export function SelectDropdown<T extends string = string>({
 
     const handleReposition = () => updatePosition();
 
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('touchstart', handleOutside);
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
 
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('touchstart', handleOutside);
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);

@@ -94,7 +94,11 @@ export async function createCategory(userId: string, name: string): Promise<Cate
   return data as Category;
 }
 
-export async function renameCategory(categoryId: string, name: string): Promise<Category> {
+export async function renameCategory(
+  userId: string,
+  categoryId: string,
+  name: string,
+): Promise<Category> {
   const client = requireClient();
   const cleanName = name.trim().slice(0, 40);
   if (!cleanName) {
@@ -105,6 +109,7 @@ export async function renameCategory(categoryId: string, name: string): Promise<
     .from('categories')
     .update({ name: cleanName })
     .eq('id', categoryId)
+    .eq('user_id', userId)
     .select()
     .single();
 
@@ -118,9 +123,13 @@ export async function renameCategory(categoryId: string, name: string): Promise<
   return data as Category;
 }
 
-export async function deleteCategory(categoryId: string): Promise<void> {
+export async function deleteCategory(userId: string, categoryId: string): Promise<void> {
   const client = requireClient();
-  const { error } = await client.from('categories').delete().eq('id', categoryId);
+  const { error } = await client
+    .from('categories')
+    .delete()
+    .eq('id', categoryId)
+    .eq('user_id', userId);
   if (error) throw error;
 }
 
@@ -146,6 +155,7 @@ export async function createBookmark(userId: string, input: BookmarkInput): Prom
 }
 
 export async function updateBookmark(
+  userId: string,
   bookmarkId: string,
   input: Partial<BookmarkInput>,
 ): Promise<Bookmark> {
@@ -163,6 +173,7 @@ export async function updateBookmark(
     .from('bookmarks')
     .update(payload)
     .eq('id', bookmarkId)
+    .eq('user_id', userId)
     .select()
     .single();
 
@@ -170,8 +181,12 @@ export async function updateBookmark(
   return data as Bookmark;
 }
 
-export async function deleteBookmark(bookmarkId: string): Promise<void> {
+export async function deleteBookmark(userId: string, bookmarkId: string): Promise<void> {
   const client = requireClient();
-  const { error } = await client.from('bookmarks').delete().eq('id', bookmarkId);
+  const { error } = await client
+    .from('bookmarks')
+    .delete()
+    .eq('id', bookmarkId)
+    .eq('user_id', userId);
   if (error) throw error;
 }

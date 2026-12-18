@@ -24,14 +24,12 @@ export function BookmarkGridSkeleton() {
               <div className="flex items-center gap-0.5 -mr-1.5 -mt-1 shrink-0">
                 <div className="h-9 w-9 bg-[var(--color-surface-subtle)] rounded-lg animate-pulse" />
                 <div className="h-9 w-9 bg-[var(--color-surface-subtle)] rounded-lg animate-pulse" />
-                <div className="h-9 w-9 bg-[var(--color-surface-subtle)] rounded-lg animate-pulse" />
               </div>
             </div>
             <div className="h-3.5 w-1/2 bg-[var(--color-surface-subtle)] rounded-md animate-pulse" />
           </div>
-          <div className="pt-3 border-t border-[var(--color-border-hairline)] flex items-center justify-between gap-3">
-            <div className="h-4 w-12 bg-[var(--color-surface-subtle)] rounded-md animate-pulse" />
-            <div className="h-4 w-4 bg-[var(--color-surface-subtle)] rounded-md animate-pulse" />
+          <div className="pt-3 border-t border-[var(--color-border-hairline)]">
+            <div className="h-3.5 w-32 bg-[var(--color-surface-subtle)] rounded-md animate-pulse" />
           </div>
         </div>
       ))}

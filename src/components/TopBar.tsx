@@ -1,10 +1,9 @@
-import { Moon, PanelLeft, Settings2, Sun } from 'lucide-react';
+import { Moon, PanelLeft, Sun } from 'lucide-react';
 
 interface TopBarProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenLibrary: () => void;
-  onOpenCategoryManager: () => void;
   onSelectAll: () => void;
 }
 
@@ -12,7 +11,6 @@ export function TopBar({
   theme,
   onToggleTheme,
   onOpenLibrary,
-  onOpenCategoryManager,
   onSelectAll,
 }: TopBarProps) {
   return (
@@ -34,16 +32,6 @@ export function TopBar({
             className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] transition-colors active:scale-95 lg:hidden"
           >
             <PanelLeft className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenCategoryManager}
-            aria-label="Manage categories"
-            title="Manage categories"
-            className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] transition-colors active:scale-95"
-          >
-            <Settings2 className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
 
           <button
