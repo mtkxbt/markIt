@@ -111,6 +111,9 @@ fun VaultScreen(
         )
     }
 
+    var openMenuBookmarkId by remember { mutableStateOf<String?>(null) }
+    var expandedBookmarkId by remember { mutableStateOf<String?>(null) }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -121,6 +124,36 @@ fun VaultScreen(
             maxWidth >= 1100.dp -> 3
             maxWidth >= 680.dp -> 2
             else -> 1
+        }
+
+        @Composable
+        fun WorkspacePane(paneModifier: Modifier) {
+            VaultMainWorkspace(
+                modifier = paneModifier,
+                gridColumns = gridColumns,
+                uiState = uiState,
+                filteredBookmarks = filteredBookmarks,
+                categoriesById = categoriesById,
+                emptyMessage = emptyMessage,
+                expandedBookmarkId = expandedBookmarkId,
+                openMenuBookmarkId = openMenuBookmarkId,
+                onExpandedBookmarkChange = { expandedBookmarkId = it },
+                onOpenMenuBookmarkChange = { openMenuBookmarkId = it },
+                onSearchQueryChange = onSearchQueryChange,
+                onOpenAddBookmark = onOpenAddBookmark,
+                onSelectCategory = { catId ->
+                    onSelectScope(ScopeFilter.ALL)
+                    onSelectCategory(catId)
+                },
+                onToggleFavorite = onToggleFavorite,
+                onCopyLink = onCopyLink,
+                onEditBookmark = onEditBookmark,
+                onDeleteBookmarkRequest = onDeleteBookmarkRequest,
+                onCopyFixSql = onCopyFixSql,
+                onCopySchemaSql = onCopySchemaSql,
+                onRetryLoad = onRetryLoad,
+                onClearError = onClearError,
+            )
         }
 
         if (isWideTablet) {
@@ -159,28 +192,7 @@ fun VaultScreen(
                         )
                     }
 
-                    VaultMainWorkspace(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        gridColumns = gridColumns,
-                        uiState = uiState,
-                        filteredBookmarks = filteredBookmarks,
-                        categoriesById = categoriesById,
-                        emptyMessage = emptyMessage,
-                        onSearchQueryChange = onSearchQueryChange,
-                        onOpenAddBookmark = onOpenAddBookmark,
-                        onSelectCategory = { catId ->
-                            onSelectScope(ScopeFilter.ALL)
-                            onSelectCategory(catId)
-                        },
-                        onToggleFavorite = onToggleFavorite,
-                        onCopyLink = onCopyLink,
-                        onEditBookmark = onEditBookmark,
-                        onDeleteBookmarkRequest = onDeleteBookmarkRequest,
-                        onCopyFixSql = onCopyFixSql,
-                        onCopySchemaSql = onCopySchemaSql,
-                        onRetryLoad = onRetryLoad,
-                        onClearError = onClearError,
-                    )
+                    WorkspacePane(paneModifier = Modifier.weight(1f).fillMaxHeight())
                 }
             }
         } else {
@@ -246,28 +258,7 @@ fun VaultScreen(
                         onSelectAll = onResetFilters,
                     )
 
-                    VaultMainWorkspace(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        gridColumns = gridColumns,
-                        uiState = uiState,
-                        filteredBookmarks = filteredBookmarks,
-                        categoriesById = categoriesById,
-                        emptyMessage = emptyMessage,
-                        onSearchQueryChange = onSearchQueryChange,
-                        onOpenAddBookmark = onOpenAddBookmark,
-                        onSelectCategory = { catId ->
-                            onSelectScope(ScopeFilter.ALL)
-                            onSelectCategory(catId)
-                        },
-                        onToggleFavorite = onToggleFavorite,
-                        onCopyLink = onCopyLink,
-                        onEditBookmark = onEditBookmark,
-                        onDeleteBookmarkRequest = onDeleteBookmarkRequest,
-                        onCopyFixSql = onCopyFixSql,
-                        onCopySchemaSql = onCopySchemaSql,
-                        onRetryLoad = onRetryLoad,
-                        onClearError = onClearError,
-                    )
+                    WorkspacePane(paneModifier = Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -282,6 +273,10 @@ private fun VaultMainWorkspace(
     filteredBookmarks: List<Bookmark>,
     categoriesById: Map<String, Category>,
     emptyMessage: String,
+    expandedBookmarkId: String?,
+    openMenuBookmarkId: String?,
+    onExpandedBookmarkChange: (String?) -> Unit,
+    onOpenMenuBookmarkChange: (String?) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onOpenAddBookmark: () -> Unit,
     onSelectCategory: (String) -> Unit,
@@ -298,7 +293,6 @@ private fun VaultMainWorkspace(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyStaggeredGridState()
-    var openMenuBookmarkId by remember { mutableStateOf<String?>(null) }
 
     val showBackToTop by remember {
         derivedStateOf { gridState.firstVisibleItemIndex > 2 }
@@ -385,24 +379,32 @@ private fun VaultMainWorkspace(
                         BookmarkCard(
                             bookmark = bookmark,
                             category = category,
+                            isExpanded = expandedBookmarkId == bookmark.id,
                             isMenuOpen = openMenuBookmarkId == bookmark.id,
-                            onToggleMenu = {
-                                openMenuBookmarkId = if (openMenuBookmarkId == bookmark.id) null else bookmark.id
+                            onToggleExpand = {
+                                onExpandedBookmarkChange(
+                                    if (expandedBookmarkId == bookmark.id) null else bookmark.id,
+                                )
                             },
-                            onDismissMenu = { openMenuBookmarkId = null },
+                            onToggleMenu = {
+                                onOpenMenuBookmarkChange(
+                                    if (openMenuBookmarkId == bookmark.id) null else bookmark.id,
+                                )
+                            },
+                            onDismissMenu = { onOpenMenuBookmarkChange(null) },
                             onSelectCategory = { catId -> onSelectCategory(catId) },
                             onOpenUrl = { url -> openExternalBrowser(context, url) },
                             onToggleFavorite = { onToggleFavorite(bookmark) },
                             onCopyLink = {
-                                openMenuBookmarkId = null
+                                onOpenMenuBookmarkChange(null)
                                 onCopyLink(bookmark)
                             },
                             onEdit = {
-                                openMenuBookmarkId = null
+                                onOpenMenuBookmarkChange(null)
                                 onEditBookmark(bookmark)
                             },
                             onDelete = {
-                                openMenuBookmarkId = null
+                                onOpenMenuBookmarkChange(null)
                                 onDeleteBookmarkRequest(bookmark)
                             },
                         )

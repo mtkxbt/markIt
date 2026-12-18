@@ -4,14 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,7 +60,9 @@ import me.mytkyaw.markit.ui.theme.LocalMarkItColors
 internal fun BookmarkCard(
     bookmark: Bookmark,
     category: Category?,
+    isExpanded: Boolean,
     isMenuOpen: Boolean,
+    onToggleExpand: () -> Unit,
     onToggleMenu: () -> Unit,
     onDismissMenu: () -> Unit,
     onSelectCategory: (String) -> Unit,
@@ -78,13 +85,16 @@ internal fun BookmarkCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onToggleExpand() }
                 .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
@@ -227,28 +237,37 @@ internal fun BookmarkCard(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
-                HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
             }
 
-            if (bookmark.note.isNotEmpty()) {
-                Text(
-                    text = bookmark.note,
-                    fontFamily = InterFontFamily,
-                    fontSize = 14.sp,
-                    lineHeight = 22.75.sp,
-                    color = palette.inkMuted,
-                )
-            }
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
 
-            Text(
-                text = formattedDate,
-                fontFamily = JetBrainsMonoFontFamily,
-                fontSize = 12.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-                color = palette.inkMuted,
-            )
+                    if (bookmark.note.isNotEmpty()) {
+                        Text(
+                            text = bookmark.note,
+                            fontFamily = InterFontFamily,
+                            fontSize = 14.sp,
+                            lineHeight = 22.75.sp,
+                            color = palette.inkMuted,
+                        )
+                    }
+
+                    Text(
+                        text = formattedDate,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 12.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        color = palette.inkMuted,
+                    )
+                }
+            }
         }
     }
 }

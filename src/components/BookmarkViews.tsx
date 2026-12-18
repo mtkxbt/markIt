@@ -52,12 +52,17 @@ export function BookmarkViews({
   onDelete,
 }: BookmarkViewsProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const openMenuRef = useRef<HTMLDivElement | null>(null);
   const outsideRefs = useMemo(() => [openMenuRef], []);
 
   const closeMenu = useCallback(() => setOpenMenuId(null), []);
   useEscapeKey(Boolean(openMenuId), closeMenu);
   useOutsideClick(Boolean(openMenuId), outsideRefs, closeMenu);
+
+  const toggleExpanded = useCallback((id: string) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+  }, []);
 
   const columnCount = useColumnCount();
 
@@ -79,22 +84,33 @@ export function BookmarkViews({
               : undefined;
             const safeUrl = getSafeExternalUrl(bookmark.url);
             const isMenuOpen = openMenuId === bookmark.id;
+            const isExpanded = expandedId === bookmark.id;
 
             return (
               <article
                 key={bookmark.id}
-                className={`group rounded-[18px] border border-[var(--color-border-hairline)] bg-[var(--color-surface)] p-6 flex flex-col gap-3.5 ${
-                  isMenuOpen ? 'relative z-20' : ''
-                }`}
+                onClick={(e) => {
+                  const target = e.target;
+                  if (target instanceof Element && target.closest('button, a, [role="menu"]')) {
+                    return;
+                  }
+                  if (typeof window !== 'undefined' && window.getSelection()?.toString()) {
+                    return;
+                  }
+                  toggleExpanded(bookmark.id);
+                }}
+                className={`group cursor-pointer rounded-[18px] border border-[var(--color-border-hairline)] bg-[var(--color-surface)] p-6 flex flex-col ${
+                  isExpanded ? 'gap-3.5' : ''
+                } ${isMenuOpen ? 'relative z-20' : ''}`}
               >
-                <div className="space-y-2.5 pb-3.5 border-b border-[var(--color-border-hairline)]">
+                <div className="space-y-2.5">
                   {/* Lead with title + actions */}
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-[17px] font-semibold leading-snug tracking-[-0.022em] text-[var(--color-ink)] line-clamp-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="min-w-0 text-[17px] font-semibold leading-snug tracking-[-0.022em] text-[var(--color-ink)] line-clamp-2">
                       {bookmark.title}
                     </h3>
 
-                    <div className="flex items-center gap-0.5 -mr-1.5 -mt-1 shrink-0">
+                    <div className="flex items-center gap-0.5 -mr-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => onToggleFavorite(bookmark)}
@@ -211,19 +227,21 @@ export function BookmarkViews({
                   </div>
                 </div>
 
-                {bookmark.note && (
-                  <div>
+                {isExpanded && bookmark.note && (
+                  <div className="animate-form-in">
                     <p className="text-[14px] font-normal leading-relaxed text-[var(--color-ink-muted)] break-words">
                       {bookmark.note}
                     </p>
                   </div>
                 )}
 
-                <div>
-                  <p className="font-mono text-xs tabular-nums text-[var(--color-ink-muted)]">
-                    {formatShortDateTime(bookmark.created_at)}
-                  </p>
-                </div>
+                {isExpanded && (
+                  <div className="animate-form-in">
+                    <p className="font-mono text-xs tabular-nums text-[var(--color-ink-muted)]">
+                      {formatShortDateTime(bookmark.created_at)}
+                    </p>
+                  </div>
+                )}
               </article>
             );
           })}
