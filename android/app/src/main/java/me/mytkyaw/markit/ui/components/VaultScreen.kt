@@ -117,6 +117,8 @@ import me.mytkyaw.markit.model.Bookmark
 import me.mytkyaw.markit.model.Category
 import me.mytkyaw.markit.model.ScopeFilter
 import me.mytkyaw.markit.ui.VaultUiState
+import me.mytkyaw.markit.ui.theme.InterFontFamily
+import me.mytkyaw.markit.ui.theme.JetBrainsMonoFontFamily
 import me.mytkyaw.markit.ui.theme.LocalMarkItColors
 import me.mytkyaw.markit.ui.theme.ThemeMode
 
@@ -345,11 +347,15 @@ fun VaultScreen(
                 }
             }
         } else {
+            val drawerWidth = minOf(280.dp, this@BoxWithConstraints.maxWidth * 0.85f)
             ModalNavigationDrawer(
                 drawerState = drawerState,
+                scrimColor = palette.backdrop,
                 drawerContent = {
                     ModalDrawerSheet(
-                        modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(0.85f),
+                        modifier = Modifier
+                            .width(drawerWidth)
+                            .fillMaxHeight(),
                         drawerContainerColor = palette.surface,
                         drawerContentColor = palette.ink,
                         drawerShape = RoundedCornerShape(0.dp),
@@ -457,9 +463,10 @@ private fun VaultTopBar(
         ) {
             Text(
                 text = "markIt",
+                fontFamily = InterFontFamily,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.4).sp,
+                letterSpacing = (-0.38).sp,
                 color = palette.ink,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -544,9 +551,10 @@ private fun TaxonomyRailContent(
                 ) {
                     Text(
                         text = "markIt",
+                        fontFamily = InterFontFamily,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.4).sp,
+                        letterSpacing = (-0.38).sp,
                         color = palette.ink,
                     )
                 }
@@ -722,8 +730,9 @@ private fun ScopeItemRow(
         ) {
             Text(
                 text = count.toString(),
-                fontFamily = FontFamily.Monospace,
+                fontFamily = JetBrainsMonoFontFamily,
                 fontSize = 11.sp,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 color = if (selected) palette.accent else palette.inkMuted,
             )
         }
@@ -942,7 +951,9 @@ private fun SearchAddBar(
                 if (query.isEmpty()) {
                     Text(
                         text = "Search",
+                        fontFamily = InterFontFamily,
                         fontSize = 15.sp,
+                        letterSpacing = (-0.21).sp,
                         color = palette.inkMuted.copy(alpha = 0.7f),
                     )
                 }
@@ -951,8 +962,9 @@ private fun SearchAddBar(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = TextStyle(
+                        fontFamily = InterFontFamily,
                         fontSize = 15.sp,
-                        letterSpacing = (-0.2).sp,
+                        letterSpacing = (-0.21).sp,
                         color = palette.ink,
                     ),
                     cursorBrush = SolidColor(palette.accent),
@@ -1219,10 +1231,11 @@ private fun BookmarkCard(
                 ) {
                     Text(
                         text = bookmark.title,
+                        fontFamily = InterFontFamily,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
-                        lineHeight = 23.sp,
-                        letterSpacing = (-0.35).sp,
+                        lineHeight = 23.4.sp,
+                        letterSpacing = (-0.37).sp,
                         color = palette.ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1365,15 +1378,16 @@ private fun BookmarkCard(
             if (bookmark.note.isNotEmpty()) {
                 Text(
                     text = bookmark.note,
+                    fontFamily = InterFontFamily,
                     fontSize = 14.sp,
-                    lineHeight = 22.sp,
+                    lineHeight = 22.75.sp,
                     color = palette.inkMuted,
                 )
             }
 
             Text(
                 text = formattedDate,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = JetBrainsMonoFontFamily,
                 fontSize = 12.sp,
                 style = TextStyle(fontFeatureSettings = "tnum"),
                 color = palette.inkMuted,

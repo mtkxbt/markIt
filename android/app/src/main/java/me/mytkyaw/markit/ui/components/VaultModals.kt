@@ -84,6 +84,8 @@ import me.mytkyaw.markit.model.Category
 import me.mytkyaw.markit.model.ReleaseUpdateInfo
 import me.mytkyaw.markit.model.ToastMessage
 import me.mytkyaw.markit.model.ToastTone
+import me.mytkyaw.markit.ui.theme.InterFontFamily
+import me.mytkyaw.markit.ui.theme.JetBrainsMonoFontFamily
 import me.mytkyaw.markit.ui.theme.LocalMarkItColors
 
 @Composable
@@ -188,9 +190,11 @@ fun BookmarkModal(
                 ) {
                     Text(
                         text = if (editingBookmark != null) "Edit Bookmark" else "Add Bookmark",
-                        fontSize = 18.sp,
+                        fontFamily = InterFontFamily,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.3).sp,
+                        lineHeight = 23.4.sp,
+                        letterSpacing = (-0.37).sp,
                         color = palette.ink,
                     )
 
@@ -245,7 +249,9 @@ fun BookmarkModal(
                         ) {
                             Text(
                                 text = error.orEmpty(),
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 19.5.sp,
                                 color = palette.danger,
                             )
                         }
@@ -256,7 +262,7 @@ fun BookmarkModal(
                             value = urlInput,
                             onValueChange = { urlInput = it },
                             placeholder = "URL",
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontSizeSp = 14,
                             modifier = Modifier.focusRequester(urlFocusRequester),
                             keyboardOptions = KeyboardOptions(
@@ -574,9 +580,11 @@ fun CategoryManagerModal(
                 ) {
                     Text(
                         text = "Manage Categories",
-                        fontSize = 18.sp,
+                        fontFamily = InterFontFamily,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.3).sp,
+                        lineHeight = 23.4.sp,
+                        letterSpacing = (-0.37).sp,
                         color = palette.ink,
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
@@ -605,7 +613,13 @@ fun CategoryManagerModal(
                                 .background(palette.dangerSoft)
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                         ) {
-                            Text(text = error.orEmpty(), fontSize = 13.sp, color = palette.danger)
+                            Text(
+                                text = error.orEmpty(),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 19.5.sp,
+                                color = palette.danger,
+                            )
                         }
                     }
 
@@ -762,8 +776,9 @@ fun CategoryManagerModal(
                                             ) {
                                                 Text(
                                                     text = count.toString(),
-                                                    fontFamily = FontFamily.Monospace,
+                                                    fontFamily = JetBrainsMonoFontFamily,
                                                     fontSize = 11.sp,
+                                                    style = TextStyle(fontFeatureSettings = "tnum"),
                                                     color = palette.accent,
                                                 )
                                             }
@@ -840,9 +855,10 @@ fun ConfirmDeleteDialog(
             ) {
                 Text(
                     text = title,
+                    fontFamily = InterFontFamily,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.3).sp,
+                    letterSpacing = (-0.37).sp,
                     color = palette.ink,
                     textAlign = TextAlign.Center,
                 )
@@ -932,7 +948,7 @@ fun UpdateAvailableDialog(
                     ) {
                         Text(
                             text = "v${release.versionName}",
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.accent,
@@ -942,6 +958,7 @@ fun UpdateAvailableDialog(
                         text = "Update available",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.37).sp,
                         color = palette.ink,
                     )
                 }

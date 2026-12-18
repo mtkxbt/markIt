@@ -5,25 +5,40 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import me.mytkyaw.markit.R
 
 enum class ThemeMode {
     LIGHT,
     DARK,
 }
+
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+)
+
+val JetBrainsMonoFontFamily = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+)
 
 @Immutable
 data class MarkItColors(
@@ -98,39 +113,48 @@ val DarkMarkItColors = MarkItColors(
 val LocalMarkItColors = staticCompositionLocalOf { LightMarkItColors }
 
 private val MarkItTypography = Typography(
+    displayLarge = TextStyle(fontFamily = InterFontFamily),
+    displayMedium = TextStyle(fontFamily = InterFontFamily),
+    displaySmall = TextStyle(fontFamily = InterFontFamily),
+    headlineLarge = TextStyle(fontFamily = InterFontFamily),
+    headlineMedium = TextStyle(fontFamily = InterFontFamily),
+    headlineSmall = TextStyle(fontFamily = InterFontFamily),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 19.sp,
-        letterSpacing = (-0.02).sp,
+        letterSpacing = (-0.38).sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 17.sp,
-        lineHeight = 23.sp,
-        letterSpacing = (-0.022).sp,
+        lineHeight = 23.4.sp,
+        letterSpacing = (-0.37).sp,
     ),
+    titleSmall = TextStyle(fontFamily = InterFontFamily),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp,
+        lineHeight = 21.8.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 21.sp,
+        lineHeight = 22.8.sp,
     ),
+    bodySmall = TextStyle(fontFamily = InterFontFamily),
+    labelLarge = TextStyle(fontFamily = InterFontFamily),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = JetBrainsMonoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -187,12 +211,21 @@ fun MarkItTheme(
         )
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalMarkItColors provides palette) {
+    CompositionLocalProvider(LocalMarkItColors provides palette) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = MarkItTypography,
-            content = content,
-        )
+        ) {
+            ProvideTextStyle(
+                value = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontSize = 15.sp,
+                    lineHeight = 21.8.sp,
+                    letterSpacing = if (palette.isDark) 0.15.sp else 0.sp,
+                ),
+                content = content,
+            )
+        }
     }
 }
 

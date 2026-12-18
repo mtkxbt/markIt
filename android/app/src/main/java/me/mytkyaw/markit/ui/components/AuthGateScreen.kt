@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.mytkyaw.markit.data.SupabaseVaultRepository
+import me.mytkyaw.markit.ui.theme.InterFontFamily
+import me.mytkyaw.markit.ui.theme.JetBrainsMonoFontFamily
 import me.mytkyaw.markit.ui.theme.LocalMarkItColors
 import me.mytkyaw.markit.ui.theme.ThemeMode
 
@@ -227,9 +229,10 @@ fun AuthGateScreen(
                         text = "markIt",
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center,
+                        fontFamily = InterFontFamily,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.4).sp,
+                        letterSpacing = (-0.42).sp,
                         color = palette.ink,
                     )
 
@@ -269,7 +272,7 @@ fun AuthGateScreen(
                             ) {
                                 Text(
                                     text = ANDROID_CONFIG_SNIPPET,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = JetBrainsMonoFontFamily,
                                     fontSize = 12.sp,
                                     lineHeight = 18.sp,
                                     color = palette.ink,
@@ -315,7 +318,7 @@ fun AuthGateScreen(
                                 Text(
                                     text = error.orEmpty(),
                                     fontSize = 12.sp,
-                                    lineHeight = 18.sp,
+                                    lineHeight = 19.5.sp,
                                     color = palette.danger,
                                 )
                             }
@@ -335,7 +338,7 @@ fun AuthGateScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     textAlign = TextAlign.Center,
                                     fontSize = 12.sp,
-                                    lineHeight = 18.sp,
+                                    lineHeight = 19.5.sp,
                                     color = palette.ink,
                                 )
                             }
@@ -584,7 +587,7 @@ fun MarkItInputField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    fontFamily: FontFamily = FontFamily.SansSerif,
+    fontFamily: FontFamily = InterFontFamily,
     fontSizeSp: Int = 15,
     singleLine: Boolean = true,
     minHeightDp: Int = 44,
@@ -622,6 +625,7 @@ fun MarkItInputField(
             if (value.isEmpty()) {
                 Text(
                     text = placeholder,
+                    fontFamily = InterFontFamily,
                     fontSize = 15.sp,
                     color = palette.inkMuted.copy(alpha = 0.7f),
                 )
