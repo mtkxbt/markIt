@@ -1,6 +1,0 @@
-{
-  "summary": "Implementation plan for Folio, a warm editorial paper-and-ink bookmark library with cloud sync via Firebase Authentication and Firestore, featuring categories, multi-tag filtering, manual link entry, and switchable card grid and compact list views.",
-  "updatedAt": "2026-12-16T04:52:45.213052611Z",
-  "requestFeedback": true,
-  "userFacing": true
-}
