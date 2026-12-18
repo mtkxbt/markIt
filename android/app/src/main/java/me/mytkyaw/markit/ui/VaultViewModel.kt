@@ -47,6 +47,8 @@ data class VaultUiState(
     val isDownloadingUpdate: Boolean = false,
     val downloadProgress: Float? = null,
     val downloadedApkFile: File? = null,
+    val pendingSharedUrl: String? = null,
+    val pendingSharedSeq: Long = 0L,
 )
 
 class VaultViewModel(application: Application) : AndroidViewModel(application) {
@@ -69,8 +71,26 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         checkForAppUpdate()
     }
 
-    fun onDeepLinkIntent(intent: Intent?) {
+    fun onIncomingIntent(intent: Intent?) {
         if (intent == null) return
+
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+                ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+            val extractedUrl = me.mytkyaw.markit.data.UrlUtils.extractSharedUrl(sharedText)
+            if (extractedUrl != null) {
+                _uiState.update {
+                    it.copy(
+                        pendingSharedUrl = extractedUrl,
+                        pendingSharedSeq = it.pendingSharedSeq + 1L,
+                    )
+                }
+            } else if (!sharedText.isNullOrBlank()) {
+                pushToast("No valid web link found in shared text.", ToastTone.ERROR)
+            }
+            return
+        }
+
         val dataString = intent.dataString.orEmpty()
         if (dataString.contains("type=recovery", ignoreCase = true)) {
             _uiState.update { it.copy(recoveryMode = true) }
@@ -244,6 +264,10 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun consumePendingSharedUrl() {
+        _uiState.update { it.copy(pendingSharedUrl = null) }
     }
 
     fun pushToast(text: String, tone: ToastTone = ToastTone.SUCCESS) {
@@ -424,6 +448,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             val update = GitHubUpdater.checkForUpdate()
             if (update != null) {
                 _uiState.update { it.copy(availableUpdate = update, updateDismissed = false) }
+            } else {
+                GitHubUpdater.cleanupStaleUpdates(getApplication())
             }
         }
     }

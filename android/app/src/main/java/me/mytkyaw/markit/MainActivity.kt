@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import me.mytkyaw.markit.data.SchemaSql
 import me.mytkyaw.markit.data.UrlUtils
+import me.mytkyaw.markit.data.VaultFilters
 import me.mytkyaw.markit.model.Bookmark
 import me.mytkyaw.markit.model.ToastTone
 import me.mytkyaw.markit.ui.VaultViewModel
@@ -46,7 +48,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        viewModel.onDeepLinkIntent(intent)
+        if (savedInstanceState == null) {
+            viewModel.onIncomingIntent(intent)
+        }
 
         setContent {
             MarkItApp(viewModel = viewModel)
@@ -56,7 +60,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        viewModel.onDeepLinkIntent(intent)
+        viewModel.onIncomingIntent(intent)
     }
 }
 
@@ -73,8 +77,34 @@ private fun MarkItApp(viewModel: VaultViewModel) {
 
     var bookmarkModalOpen by remember { mutableStateOf(false) }
     var editingBookmark by remember { mutableStateOf<Bookmark?>(null) }
+    var modalInitialUrl by remember { mutableStateOf<String?>(null) }
     var categoryModalOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Bookmark?>(null) }
+
+    LaunchedEffect(
+        uiState.isSupabaseConfigured,
+        uiState.authReady,
+        uiState.userId,
+        uiState.recoveryMode,
+        uiState.pendingSharedUrl,
+        uiState.pendingSharedSeq,
+    ) {
+        val sharedUrl = uiState.pendingSharedUrl
+        if (
+            sharedUrl != null &&
+            uiState.isSupabaseConfigured &&
+            uiState.authReady &&
+            uiState.userId != null &&
+            !uiState.recoveryMode
+        ) {
+            editingBookmark = null
+            modalInitialUrl = sharedUrl
+            categoryModalOpen = false
+            pendingDelete = null
+            bookmarkModalOpen = true
+            viewModel.consumePendingSharedUrl()
+        }
+    }
 
     val toggleTheme = {
         val next = if (themeMode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK
@@ -130,10 +160,12 @@ private fun MarkItApp(viewModel: VaultViewModel) {
                         onSearchQueryChange = { viewModel.setSearchQuery(it) },
                         onOpenAddBookmark = {
                             editingBookmark = null
+                            modalInitialUrl = null
                             bookmarkModalOpen = true
                         },
                         onEditBookmark = { bm ->
                             editingBookmark = bm
+                            modalInitialUrl = null
                             bookmarkModalOpen = true
                         },
                         onDeleteBookmarkRequest = { bm -> pendingDelete = bm },
@@ -161,27 +193,26 @@ private fun MarkItApp(viewModel: VaultViewModel) {
             if (bookmarkModalOpen) {
                 BookmarkModal(
                     editingBookmark = editingBookmark,
+                    initialUrl = modalInitialUrl,
                     existingBookmarks = uiState.bookmarks,
                     categories = uiState.categories,
                     defaultCategoryId = uiState.selectedCategoryId,
                     onDismiss = {
                         bookmarkModalOpen = false
                         editingBookmark = null
+                        modalInitialUrl = null
                     },
-                    onEditExisting = { existing -> editingBookmark = existing },
+                    onEditExisting = { existing ->
+                        editingBookmark = existing
+                        modalInitialUrl = null
+                    },
                     onSave = { input, editingId -> viewModel.saveBookmark(input, editingId) },
                 )
             }
 
             if (categoryModalOpen) {
                 val categoryCounts = remember(uiState.bookmarks) {
-                    val counts = HashMap<String, Int>()
-                    uiState.bookmarks.forEach { bm ->
-                        bm.category_id?.let { catId ->
-                            counts[catId] = (counts[catId] ?: 0) + 1
-                        }
-                    }
-                    counts
+                    VaultFilters.computeCounts(uiState.bookmarks).categoryCounts
                 }
                 CategoryManagerModal(
                     categories = uiState.categories,

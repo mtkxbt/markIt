@@ -1,5 +1,7 @@
 package me.mytkyaw.markit.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,8 +40,6 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,25 +58,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
 import me.mytkyaw.markit.data.SupabaseVaultRepository
 import me.mytkyaw.markit.data.UrlUtils
@@ -91,6 +101,7 @@ import me.mytkyaw.markit.ui.theme.LocalMarkItColors
 @Composable
 fun BookmarkModal(
     editingBookmark: Bookmark?,
+    initialUrl: String? = null,
     existingBookmarks: List<Bookmark>,
     categories: List<Category>,
     defaultCategoryId: String?,
@@ -101,17 +112,32 @@ fun BookmarkModal(
     val palette = LocalMarkItColors.current
     val scope = rememberCoroutineScope()
     val urlFocusRequester = remember { FocusRequester() }
+    val titleFocusRequester = remember { FocusRequester() }
 
-    var urlInput by remember(editingBookmark) { mutableStateOf(editingBookmark?.url ?: "") }
-    var title by remember(editingBookmark) { mutableStateOf(editingBookmark?.title ?: "") }
-    var note by remember(editingBookmark) { mutableStateOf(editingBookmark?.note ?: "") }
-    var categoryId by remember(editingBookmark, defaultCategoryId) {
-        mutableStateOf(editingBookmark?.category_id ?: defaultCategoryId.orEmpty())
+    var urlInput by remember(editingBookmark, initialUrl) {
+        mutableStateOf(editingBookmark?.url ?: initialUrl.orEmpty())
     }
-    var isFavorite by remember(editingBookmark) { mutableStateOf(editingBookmark?.is_favorite ?: false) }
+    var title by remember(editingBookmark, initialUrl) {
+        mutableStateOf(editingBookmark?.title ?: "")
+    }
+    var note by remember(editingBookmark, initialUrl) {
+        mutableStateOf(editingBookmark?.note ?: "")
+    }
+    var categoryId by remember(editingBookmark, initialUrl, defaultCategoryId) {
+        mutableStateOf(
+            if (editingBookmark != null) {
+                editingBookmark.category_id.orEmpty()
+            } else {
+                defaultCategoryId.orEmpty()
+            },
+        )
+    }
+    var isFavorite by remember(editingBookmark, initialUrl) {
+        mutableStateOf(editingBookmark?.is_favorite ?: false)
+    }
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var categoryMenuExpanded by remember { mutableStateOf(false) }
+    var error by remember(editingBookmark, initialUrl) { mutableStateOf<String?>(null) }
+    var categoryMenuExpanded by remember(editingBookmark, initialUrl) { mutableStateOf(false) }
 
     val duplicateIndex = remember(existingBookmarks) {
         UrlUtils.buildUrlDuplicateIndex(existingBookmarks)
@@ -120,9 +146,13 @@ fun BookmarkModal(
         UrlUtils.findDuplicateBookmark(urlInput, duplicateIndex, editingBookmark?.id)
     }
 
-    LaunchedEffect(editingBookmark?.id) {
+    LaunchedEffect(editingBookmark?.id, initialUrl) {
         if (editingBookmark == null) {
-            urlFocusRequester.requestFocus()
+            if (initialUrl.isNullOrBlank()) {
+                urlFocusRequester.requestFocus()
+            } else {
+                titleFocusRequester.requestFocus()
+            }
         }
     }
 
@@ -264,7 +294,7 @@ fun BookmarkModal(
                             placeholder = "URL",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSizeSp = 14,
-                            modifier = Modifier.focusRequester(urlFocusRequester),
+                            focusRequester = urlFocusRequester,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Uri,
                                 imeAction = ImeAction.Next,
@@ -320,103 +350,20 @@ fun BookmarkModal(
                         value = title,
                         onValueChange = { if (it.length <= 160) title = it },
                         placeholder = "Title",
+                        focusRequester = titleFocusRequester,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
 
-                    // Category dropdown selector matching SelectDropdown.tsx
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        val selectedLabel = categories.firstOrNull { it.id == categoryId }?.name
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(palette.canvas.copy(alpha = 0.45f))
-                                .border(
-                                    1.dp,
-                                    if (categoryMenuExpanded) palette.focusRing else palette.borderHairline,
-                                    RoundedCornerShape(11.dp),
-                                )
-                                .clickable { categoryMenuExpanded = true }
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = selectedLabel ?: "Category",
-                                fontSize = 15.sp,
-                                color = if (selectedLabel != null) palette.ink else palette.inkMuted.copy(alpha = 0.7f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Icon(
-                                imageVector = Icons.Outlined.KeyboardArrowDown,
-                                contentDescription = "Select category",
-                                tint = palette.inkMuted,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = categoryMenuExpanded,
-                            onDismissRequest = { categoryMenuExpanded = false },
-                            modifier = Modifier
-                                .background(palette.surface)
-                                .border(1.dp, palette.borderHairline, RoundedCornerShape(12.dp)),
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = "Uncategorized",
-                                        fontSize = 14.sp,
-                                        color = if (categoryId.isBlank()) palette.accent else palette.inkMuted,
-                                    )
-                                },
-                                trailingIcon = if (categoryId.isBlank()) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = palette.accent,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                } else null,
-                                onClick = {
-                                    categoryId = ""
-                                    categoryMenuExpanded = false
-                                },
-                            )
-
-                            categories.forEach { cat ->
-                                val selected = categoryId == cat.id
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = cat.name,
-                                            fontSize = 14.sp,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (selected) palette.accent else palette.ink,
-                                        )
-                                    },
-                                    trailingIcon = if (selected) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = palette.accent,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    } else null,
-                                    onClick = {
-                                        categoryId = cat.id
-                                        categoryMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    MarkItCategoryDropdown(
+                        selectedCategoryId = categoryId,
+                        categories = categories,
+                        expanded = categoryMenuExpanded,
+                        onExpandedChange = { categoryMenuExpanded = it },
+                        onSelectCategory = { selectedId ->
+                            categoryId = selectedId
+                            categoryMenuExpanded = false
+                        },
+                    )
 
                     MarkItInputField(
                         value = note,
@@ -480,6 +427,167 @@ fun BookmarkModal(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkItCategoryDropdown(
+    selectedCategoryId: String,
+    categories: List<Category>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelectCategory: (String) -> Unit,
+) {
+    val palette = LocalMarkItColors.current
+    val density = LocalDensity.current
+    var triggerWidthPx by remember { mutableIntStateOf(0) }
+    val selectedOption = remember(categories, selectedCategoryId) {
+        categories.firstOrNull { it.id == selectedCategoryId }
+    }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 150),
+        label = "dropdown_chevron_rotation",
+    )
+    val gapPx = with(density) { 6.dp.roundToPx() }
+    val positionProvider = remember(gapPx) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset {
+                val spaceBelow = windowSize.height - anchorBounds.bottom - gapPx
+                val spaceAbove = anchorBounds.top - gapPx
+                val openUpward = spaceBelow < popupContentSize.height && spaceAbove > spaceBelow
+                val y = if (openUpward) {
+                    (anchorBounds.top - gapPx - popupContentSize.height).coerceAtLeast(gapPx)
+                } else {
+                    anchorBounds.bottom + gapPx
+                }
+                return IntOffset(x = anchorBounds.left, y = y)
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                triggerWidthPx = coords.size.width
+            },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(palette.canvas.copy(alpha = 0.45f))
+                .border(
+                    width = 1.dp,
+                    color = if (expanded) palette.focusRing else palette.borderHairline,
+                    shape = RoundedCornerShape(11.dp),
+                )
+                .clickable { onExpandedChange(!expanded) }
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = selectedOption?.name ?: "Category",
+                fontFamily = InterFontFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                color = if (selectedOption != null) palette.ink else palette.inkMuted.copy(alpha = 0.7f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+            )
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = "Select category",
+                tint = palette.inkMuted,
+                modifier = Modifier
+                    .size(16.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
+            )
+        }
+
+        if (expanded && triggerWidthPx > 0) {
+            val menuWidthDp = with(density) { triggerWidthPx.toDp() }
+            Popup(
+                popupPositionProvider = positionProvider,
+                onDismissRequest = { onExpandedChange(false) },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .width(menuWidthDp)
+                        .heightIn(max = 224.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.borderHairline),
+                    shadowElevation = 3.dp,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(4.dp),
+                    ) {
+                        if (categories.isEmpty()) {
+                            Text(
+                                text = "No categories yet",
+                                fontFamily = InterFontFamily,
+                                fontSize = 13.sp,
+                                color = palette.inkMuted,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                            )
+                        } else {
+                            categories.forEach { cat ->
+                                val isSelected = cat.id == selectedCategoryId
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) palette.accentSoft else Color.Transparent)
+                                        .clickable { onSelectCategory(cat.id) }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = cat.name,
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) palette.accent else palette.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 8.dp),
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -18,6 +18,8 @@ data class NormalizedUrlResult(
 object UrlUtils {
     private val schemeRegex = Regex("^[a-zA-Z][a-zA-Z\\d+\\-.]*://")
     private val wwwPrefixRegex = Regex("^www\\.", RegexOption.IGNORE_CASE)
+    private val sharedUrlRegex = Regex("https?://[^\\s<>\"']+", RegexOption.IGNORE_CASE)
+    private val trailingPunctuationRegex = Regex("[.,!?;:)]+$")
     private val dateFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("MMM d, yyyy, h:mm a", Locale.US)
 
@@ -123,6 +125,20 @@ object UrlUtils {
         } catch (_: Exception) {
             null
         }
+    }
+
+    fun extractSharedUrl(rawText: String?): String? {
+        val trimmed = rawText?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+
+        val matched = sharedUrlRegex.find(trimmed)?.value
+            ?.replace(trailingPunctuationRegex, "")
+        if (matched != null) {
+            return getSafeExternalUrl(matched) ?: normalizeBookmarkUrl(matched).takeIf { it.valid }?.url
+        }
+
+        val normalized = normalizeBookmarkUrl(trimmed)
+        return if (normalized.valid) normalized.url else null
     }
 
     fun formatShortDateTime(isoString: String): String {

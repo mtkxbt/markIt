@@ -5,6 +5,7 @@ import android.content.Intent
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
+import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -163,7 +164,7 @@ class SupabaseVaultRepository(context: Context) {
         } catch (_: Exception) {
         }
         try {
-            supabase.auth.signOut()
+            supabase.auth.signOut(SignOutScope.LOCAL)
         } catch (_: Exception) {
         }
     }

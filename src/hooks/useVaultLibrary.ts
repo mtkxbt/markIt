@@ -12,6 +12,7 @@ import {
   updateBookmark,
 } from '../lib/bookmarkService.ts';
 import { isSupabaseConfigured, supabase } from '../lib/supabase.ts';
+import { sortBookmarksByDate } from '../lib/vaultFilters.ts';
 import type { Bookmark, BookmarkInput, Category } from '../types/bookmark.ts';
 
 interface UseVaultLibraryOptions {
@@ -236,7 +237,9 @@ export function useVaultLibrary({ onToast, onCategoryRemoved }: UseVaultLibraryO
         await deleteBookmark(user.id, target.id);
         onToast('Bookmark deleted.');
       } catch (err) {
-        setBookmarks((prev) => [target, ...prev]);
+        setBookmarks((prev) =>
+          sortBookmarksByDate(prev.some((b) => b.id === target.id) ? prev : [target, ...prev]),
+        );
         const message = formatSupabaseError(err, 'Failed to delete bookmark.');
         setErrorMessage(message);
         onToast(message, 'error');

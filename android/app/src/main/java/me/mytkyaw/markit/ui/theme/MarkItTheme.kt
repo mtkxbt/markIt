@@ -3,7 +3,6 @@ package me.mytkyaw.markit.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Typography
@@ -255,10 +254,4 @@ object ThemePreferenceStore {
             .putString(KEY_THEME, if (mode == ThemeMode.DARK) "dark" else "light")
             .apply()
     }
-}
-
-@Composable
-fun rememberInitialThemeMode(context: Context): ThemeMode {
-    val systemDark = isSystemInDarkTheme()
-    return ThemePreferenceStore.load(context, systemDark)
 }

@@ -20,6 +20,11 @@ import { useVaultShortcuts } from './hooks/useVaultShortcuts.ts';
 import { copyTextToClipboard } from './lib/clipboard.ts';
 import { RLS_FIX_SQL } from './lib/schemaSql.ts';
 import { getSafeExternalUrl } from './lib/urlUtils.ts';
+import {
+  computeVaultCounts,
+  filterVaultBookmarks,
+  getEmptyVaultMessage,
+} from './lib/vaultFilters.ts';
 import type { Bookmark, ScopeFilter } from './types/bookmark.ts';
 
 export default function App() {
@@ -99,67 +104,27 @@ export default function App() {
     [categories],
   );
 
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const bm of bookmarks) {
-      if (bm.category_id) {
-        counts.set(bm.category_id, (counts.get(bm.category_id) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [bookmarks]);
-
-  const favoritesCount = useMemo(
-    () => bookmarks.filter((b) => b.is_favorite).length,
+  const { categoryCounts, favoritesCount, uncategorizedCount } = useMemo(
+    () => computeVaultCounts(bookmarks),
     [bookmarks],
   );
 
-  const uncategorizedCount = useMemo(
-    () => bookmarks.filter((b) => !b.category_id).length,
-    [bookmarks],
+  const filteredBookmarks = useMemo(
+    () =>
+      filterVaultBookmarks(
+        bookmarks,
+        scope,
+        selectedCategoryId,
+        searchQuery,
+        categoriesById,
+      ),
+    [bookmarks, scope, selectedCategoryId, searchQuery, categoriesById],
   );
 
-  const filteredBookmarks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    const filtered = bookmarks.filter((bm) => {
-      if (scope === 'favorites' && !bm.is_favorite) return false;
-      if (scope === 'uncategorized' && bm.category_id !== null) return false;
-      if (selectedCategoryId && bm.category_id !== selectedCategoryId) return false;
-
-      if (q) {
-        const catName = bm.category_id
-          ? (categoriesById.get(bm.category_id)?.name.toLowerCase() ?? '')
-          : '';
-        const matches =
-          bm.title.toLowerCase().includes(q) ||
-          bm.domain.toLowerCase().includes(q) ||
-          bm.url.toLowerCase().includes(q) ||
-          bm.note.toLowerCase().includes(q) ||
-          catName.includes(q);
-        if (!matches) return false;
-      }
-
-      return true;
-    });
-
-    return [...filtered].sort((a, b) => {
-      const aTime = Date.parse(a.created_at);
-      const bTime = Date.parse(b.created_at);
-      if (!Number.isNaN(aTime) && !Number.isNaN(bTime) && bTime !== aTime) {
-        return bTime - aTime;
-      }
-      return b.created_at.localeCompare(a.created_at);
-    });
-  }, [bookmarks, scope, selectedCategoryId, searchQuery, categoriesById]);
-
-  const emptyMessage = useMemo(() => {
-    if (searchQuery.trim()) return 'No matching bookmarks';
-    if (scope === 'favorites') return 'No favorites yet';
-    if (scope === 'uncategorized') return 'No uncategorized bookmarks yet';
-    if (selectedCategoryId) return 'No bookmarks in this category yet';
-    return 'Your bookmark is empty yet.';
-  }, [searchQuery, scope, selectedCategoryId]);
+  const emptyMessage = useMemo(
+    () => getEmptyVaultMessage(searchQuery, scope, selectedCategoryId),
+    [searchQuery, scope, selectedCategoryId],
+  );
 
   const handleResetFilters = () => {
     setScope('all');
@@ -206,8 +171,8 @@ export default function App() {
   }
 
   const isPermissionError =
-    Boolean(errorMessage) &&
-    (errorMessage!.includes('42501') || errorMessage!.toLowerCase().includes('permission denied'));
+    errorMessage !== null &&
+    (errorMessage.includes('42501') || errorMessage.toLowerCase().includes('permission denied'));
 
   return (
     <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)] flex flex-col">

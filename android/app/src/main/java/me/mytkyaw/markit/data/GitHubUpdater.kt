@@ -2,6 +2,8 @@ package me.mytkyaw.markit.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -25,6 +27,7 @@ import me.mytkyaw.markit.BuildConfig
 import me.mytkyaw.markit.model.ReleaseUpdateInfo
 import java.io.File
 import java.net.URI
+import java.security.MessageDigest
 import java.util.Locale
 
 @Serializable
@@ -103,6 +106,16 @@ object GitHubUpdater {
         }
     }
 
+    suspend fun cleanupStaleUpdates(context: Context) = withContext(Dispatchers.IO) {
+        try {
+            val updatesDir = File(context.filesDir, "updates")
+            if (updatesDir.exists()) {
+                updatesDir.listFiles()?.forEach { it.delete() }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     suspend fun downloadAndPrepareApk(
         context: Context,
         release: ReleaseUpdateInfo,
@@ -111,8 +124,15 @@ object GitHubUpdater {
         require(isTrustedGitHubUrl(release.apkDownloadUrl)) { "Untrusted update download URL." }
 
         val updatesDir = File(context.filesDir, "updates").apply { mkdirs() }
+        val updatesCanonical = updatesDir.canonicalPath
         val tempFile = File(updatesDir, "markit-update.apk.part")
         val targetFile = File(updatesDir, "markit-update.apk")
+        require(tempFile.canonicalPath.startsWith("$updatesCanonical${File.separator}")) {
+            "Invalid temporary update path."
+        }
+        require(targetFile.canonicalPath.startsWith("$updatesCanonical${File.separator}")) {
+            "Invalid target update path."
+        }
         tempFile.delete()
 
         val client = HttpClient(OkHttp) {
@@ -126,8 +146,12 @@ object GitHubUpdater {
                     throw IllegalStateException("Download failed (${response.status.value}).")
                 }
 
-                val finalHost = response.call.request.url.host.lowercase(Locale.US)
-                require(isTrustedHost(finalHost)) { "Unexpected redirect host: $finalHost" }
+                val finalUrl = response.call.request.url
+                val finalScheme = finalUrl.protocol.name.lowercase(Locale.US)
+                val finalHost = finalUrl.host.lowercase(Locale.US)
+                require(finalScheme == "https" && isTrustedHost(finalHost)) {
+                    "Unexpected redirect target: $finalScheme://$finalHost"
+                }
 
                 val totalBytes = response.contentLength() ?: release.apkSizeBytes
                 val channel: ByteReadChannel = response.body()
@@ -154,6 +178,8 @@ object GitHubUpdater {
                 }
             }
 
+            verifyDownloadedApkSignature(context, tempFile)
+
             if (targetFile.exists()) targetFile.delete()
             if (!tempFile.renameTo(targetFile)) {
                 tempFile.copyTo(targetFile, overwrite = true)
@@ -168,6 +194,12 @@ object GitHubUpdater {
 
     fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult {
         return try {
+            val updatesDir = File(context.filesDir, "updates")
+            require(apkFile.canonicalPath.startsWith("${updatesDir.canonicalPath}${File.separator}")) {
+                "Invalid APK path."
+            }
+            verifyDownloadedApkSignature(context, apkFile)
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !context.packageManager.canRequestPackageInstalls()
             ) {
@@ -195,6 +227,49 @@ object GitHubUpdater {
             InstallLaunchResult.InstallerOpened
         } catch (err: Exception) {
             InstallLaunchResult.Failed(err.message ?: "Unable to launch Android package installer.")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyDownloadedApkSignature(context: Context, apkFile: File) {
+        val pm = context.packageManager
+        val installedFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, installedFlags)
+            ?: throw IllegalStateException("Downloaded file is not a valid Android APK.")
+
+        if (archiveInfo.packageName != context.packageName) {
+            throw IllegalStateException("Downloaded APK package mismatch.")
+        }
+
+        val installedInfo = pm.getPackageInfo(context.packageName, installedFlags)
+        val installedDigests = extractSignerDigests(installedInfo)
+        val archiveDigests = extractSignerDigests(archiveInfo)
+
+        if (installedDigests.isEmpty() || archiveDigests.isEmpty() || installedDigests != archiveDigests) {
+            throw IllegalStateException("Downloaded APK signing certificate does not match.")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSignerDigests(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo
+            when {
+                signingInfo == null -> emptyArray()
+                signingInfo.hasMultipleSigners() -> signingInfo.apkContentsSigners
+                else -> signingInfo.signingCertificateHistory
+            }
+        } else {
+            info.signatures ?: emptyArray()
+        }
+
+        val sha256 = MessageDigest.getInstance("SHA-256")
+        return signatures.mapTo(HashSet()) { sig ->
+            sha256.digest(sig.toByteArray()).joinToString("") { byte -> "%02x".format(byte) }
         }
     }
 
