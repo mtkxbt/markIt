@@ -75,3 +75,41 @@ npm run build    # Build production static bundle into ./dist
 npm run preview  # Preview the production build locally
 npm run deploy   # Validate env vars, build, and deploy via Wrangler
 ```
+
+---
+
+## Android App (`/android`)
+
+The native Kotlin + Jetpack Compose Android app lives in `./android` and shares the same Supabase backend, Realtime sync, and light/dark aesthetic.
+
+### 1. Supabase Redirect URL
+In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, add:
+```text
+markit://auth-callback
+```
+
+### 2. Local Development (Android Studio)
+Open `./android` in Android Studio. Credentials are read automatically from root `.env` (`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`), or you can add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `android/local.properties`.
+
+### 3. Automated GitHub Release APKs & In-App Updates
+Pushing any version tag (for example `v1.0.0`) runs `.github/workflows/android-release.yml`, builds and signs the APK, and attaches `markIt-v1.0.0.apk` to the GitHub Release. Installed APKs check GitHub Releases automatically on launch and prompt to update.
+
+Generate a release keystore once:
+```bash
+keytool -genkey -v -keystore markit-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias markit
+base64 -w 0 markit-release.jks
+```
+
+Add these **Repository Secrets** in **GitHub → Settings → Secrets and variables → Actions**:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_PASSWORD`
+
+Then tag and push a release:
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
