@@ -75,6 +75,53 @@ data class FavoriteTogglePayload(
     val is_favorite: Boolean,
 )
 
+@Serializable
+data class CategoryUpsertPayload(
+    val id: String,
+    val user_id: String,
+    val name: String,
+)
+
+@Serializable
+data class BookmarkUpsertPayload(
+    val id: String,
+    val user_id: String,
+    val category_id: String?,
+    val url: String,
+    val domain: String,
+    val title: String,
+    val note: String,
+    val tags: List<String>,
+    val is_favorite: Boolean,
+)
+
+@Serializable
+data class PendingFavoritePayload(
+    val is_favorite: Boolean,
+)
+
+enum class PendingEntityType {
+    CATEGORY,
+    BOOKMARK,
+}
+
+enum class PendingOpType {
+    CREATE,
+    UPDATE,
+    FAVORITE,
+    DELETE,
+}
+
+data class PendingOp(
+    val seq: Long,
+    val userId: String,
+    val entityType: PendingEntityType,
+    val entityId: String,
+    val opType: PendingOpType,
+    val payloadJson: String,
+    val createdAtMs: Long,
+)
+
 enum class ScopeFilter {
     ALL,
     FAVORITES,

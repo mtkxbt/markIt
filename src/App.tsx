@@ -11,7 +11,11 @@ import { SearchAddBar } from './components/SearchAddBar.tsx';
 import { TaxonomyRail } from './components/TaxonomyRail.tsx';
 import { ToastStack } from './components/ToastStack.tsx';
 import { TopBar } from './components/TopBar.tsx';
-import { AuthLoadingSkeleton, BookmarkGridSkeleton } from './components/VaultSkeletons.tsx';
+import {
+  AuthLoadingSkeleton,
+  BookmarkGridSkeleton,
+  VaultWorkspaceSkeleton,
+} from './components/VaultSkeletons.tsx';
 import { useEscapeKey } from './hooks/useEscapeKey.ts';
 import { useTheme } from './hooks/useTheme.ts';
 import { useToasts } from './hooks/useToasts.ts';
@@ -19,6 +23,7 @@ import { useVaultLibrary } from './hooks/useVaultLibrary.ts';
 import { useVaultShortcuts } from './hooks/useVaultShortcuts.ts';
 import { copyTextToClipboard } from './lib/clipboard.ts';
 import { RLS_FIX_SQL } from './lib/schemaSql.ts';
+import { hasStoredSupabaseSession } from './lib/supabase.ts';
 import { getSafeExternalUrl } from './lib/urlUtils.ts';
 import {
   computeVaultCounts,
@@ -30,6 +35,7 @@ import type { Bookmark, ScopeFilter } from './types/bookmark.ts';
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const { toasts, pushToast, dismissToast } = useToasts();
+  const [hasStoredSession] = useState(hasStoredSupabaseSession);
 
   const [scope, setScope] = useState<ScopeFilter>('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -149,7 +155,11 @@ export default function App() {
   );
 
   if (!authReady) {
-    return <AuthLoadingSkeleton />;
+    return hasStoredSession ? (
+      <VaultWorkspaceSkeleton theme={theme} onToggleTheme={toggleTheme} />
+    ) : (
+      <AuthLoadingSkeleton />
+    );
   }
 
   if (!user || recoveryMode) {

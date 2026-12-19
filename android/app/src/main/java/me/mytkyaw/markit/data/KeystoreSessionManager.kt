@@ -87,13 +87,22 @@ class KeystoreSessionManager(context: Context) : SessionManager {
         return cipher.doFinal(cipherBytes)
     }
 
-    private companion object {
-        const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "markit_session_aes_gcm_key"
-        const val PREFS_NAME = "markit_secure_session"
-        const val KEY_SESSION = "encrypted_user_session"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val GCM_IV_LENGTH = 12
-        const val GCM_TAG_BITS = 128
+    companion object {
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "markit_session_aes_gcm_key"
+        private const val PREFS_NAME = "markit_secure_session"
+        private const val KEY_SESSION = "encrypted_user_session"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val GCM_IV_LENGTH = 12
+        private const val GCM_TAG_BITS = 128
+
+        fun hasStoredSession(context: Context): Boolean {
+            return try {
+                val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                !prefs.getString(KEY_SESSION, null).isNullOrBlank()
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 }

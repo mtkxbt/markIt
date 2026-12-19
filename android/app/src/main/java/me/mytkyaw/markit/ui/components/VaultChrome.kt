@@ -12,18 +12,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -125,6 +131,115 @@ fun AuthLoadingSkeleton() {
                         .clip(CircleShape)
                         .background(palette.surfaceSubtle.copy(alpha = pulse)),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun VaultLoadingSkeleton(
+    themeMode: ThemeMode,
+    onToggleTheme: () -> Unit,
+) {
+    val palette = LocalMarkItColors.current
+    val pulse = rememberPulseAlpha()
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.canvas),
+    ) {
+        val isWideTablet = maxWidth >= 840.dp
+        val gridColumns = when {
+            maxWidth >= 1100.dp -> 3
+            maxWidth >= 680.dp -> 2
+            else -> 1
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            VaultTopBar(
+                themeMode = themeMode,
+                showDrawerButton = !isWideTablet,
+                onToggleTheme = onToggleTheme,
+                onOpenLibrary = {},
+                onSelectAll = {},
+            )
+
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (isWideTablet) {
+                    Row(modifier = Modifier.width(264.dp).fillMaxHeight()) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(palette.surface)
+                                .padding(horizontal = 16.dp, vertical = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(34.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(palette.surfaceSubtle.copy(alpha = pulse)),
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(palette.borderHairline),
+                        )
+                    }
+                }
+
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(gridColumns),
+                    userScrollEnabled = false,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 24.dp,
+                        bottom = 72.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalItemSpacing = 20.dp,
+                ) {
+                    item(span = StaggeredGridItemSpan.FullLine) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f, fill = true)
+                                    .widthIn(max = 384.dp)
+                                    .height(44.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surfaceSubtle.copy(alpha = pulse)),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surfaceSubtle.copy(alpha = pulse)),
+                            )
+                        }
+                    }
+
+                    items(6) {
+                        BookmarkSkeletonCard()
+                    }
+                }
             }
         }
     }

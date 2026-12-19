@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.jan.supabase.auth.status.RefreshFailureCause
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.realtime.RealtimeChannel
 import kotlinx.coroutines.Job
@@ -18,6 +19,11 @@ import kotlinx.coroutines.launch
 import me.mytkyaw.markit.data.GitHubUpdater
 import me.mytkyaw.markit.data.InstallLaunchResult
 import me.mytkyaw.markit.data.SupabaseVaultRepository
+import me.mytkyaw.markit.data.SyncOutcome
+import me.mytkyaw.markit.data.UrlUtils
+import me.mytkyaw.markit.data.VaultSyncEvent
+import me.mytkyaw.markit.data.VaultSyncManager
+import me.mytkyaw.markit.data.VaultSyncScheduler
 import me.mytkyaw.markit.model.Bookmark
 import me.mytkyaw.markit.model.BookmarkInput
 import me.mytkyaw.markit.model.Category
@@ -31,6 +37,7 @@ import java.util.UUID
 data class VaultUiState(
     val isSupabaseConfigured: Boolean = true,
     val authReady: Boolean = false,
+    val hasStoredSession: Boolean = false,
     val userId: String? = null,
     val recoveryMode: Boolean = false,
     val categories: List<Category> = emptyList(),
@@ -52,22 +59,28 @@ data class VaultUiState(
 )
 
 class VaultViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = SupabaseVaultRepository(application)
+    private val syncManager = VaultSyncManager.getInstance(application)
+    private val repository = syncManager.repository
+    private val localStore = syncManager.localStore
 
     private val _uiState = MutableStateFlow(
         VaultUiState(
             isSupabaseConfigured = repository.isConfigured,
             authReady = !repository.isConfigured,
+            hasStoredSession = repository.hasStoredSession,
         ),
     )
     val uiState: StateFlow<VaultUiState> = _uiState.asStateFlow()
 
-    private var loadSeq: Long = 0L
     private var realtimeJob: Job? = null
     private var activeRealtimeChannel: RealtimeChannel? = null
+    private var signingOut: Boolean = false
 
     init {
+        observeSyncEvents()
+        bootstrapOfflineCache()
         observeAuthSession()
+        observeConnectivity()
         checkForAppUpdate()
     }
 
@@ -77,7 +90,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
                 ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-            val extractedUrl = me.mytkyaw.markit.data.UrlUtils.extractSharedUrl(sharedText)
+            val extractedUrl = UrlUtils.extractSharedUrl(sharedText)
             if (extractedUrl != null) {
                 _uiState.update {
                     it.copy(
@@ -98,37 +111,149 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         repository.handleDeepLink(intent)
     }
 
+    private fun bootstrapOfflineCache() {
+        if (!repository.isConfigured || !repository.hasStoredSession) return
+        viewModelScope.launch {
+            val cachedUserId = localStore.getLastUserId() ?: repository.loadCachedSessionUserId()
+            if (cachedUserId == null || _uiState.value.userId != null) return@launch
+            val cachedSnapshot = localStore.loadSnapshot(cachedUserId)
+            val hasSynced = localStore.hasSyncedBefore(cachedUserId)
+            _uiState.update { state ->
+                if (state.userId != null) {
+                    state
+                } else {
+                    state.copy(
+                        authReady = true,
+                        hasStoredSession = true,
+                        userId = cachedUserId,
+                        categories = cachedSnapshot.categories,
+                        bookmarks = cachedSnapshot.bookmarks,
+                        isVaultPending = !hasSynced && cachedSnapshot.bookmarks.isEmpty() && cachedSnapshot.categories.isEmpty(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeSyncEvents() {
+        viewModelScope.launch {
+            syncManager.syncEvents.collect { event ->
+                when (event) {
+                    is VaultSyncEvent.DataUpdated -> {
+                        if (_uiState.value.userId == event.userId) {
+                            _uiState.update { state ->
+                                val categoryStillExists = state.selectedCategoryId == null ||
+                                    event.snapshot.categories.any { it.id == state.selectedCategoryId }
+                                state.copy(
+                                    categories = event.snapshot.categories,
+                                    bookmarks = event.snapshot.bookmarks,
+                                    selectedCategoryId = if (categoryStillExists) state.selectedCategoryId else null,
+                                    schemaMissing = false,
+                                    errorMessage = null,
+                                    isVaultPending = false,
+                                )
+                            }
+                        }
+                    }
+
+                    is VaultSyncEvent.OpFailed -> {
+                        if (_uiState.value.userId == event.userId) {
+                            pushToast(event.message, ToastTone.ERROR)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observeConnectivity() {
+        if (!repository.isConfigured) return
+        viewModelScope.launch {
+            VaultSyncScheduler.observeConnectivity(getApplication()).collect { online ->
+                if (!online) return@collect
+                val userId = _uiState.value.userId ?: return@collect
+                triggerSync(userId, showSkeletonIfEmpty = false)
+                if (realtimeJob == null) {
+                    subscribeRealtime(userId)
+                }
+            }
+        }
+    }
+
     private fun observeAuthSession() {
         val statusFlow = repository.sessionStatusFlow ?: return
         viewModelScope.launch {
             statusFlow.collectLatest { status ->
                 when (status) {
                     is SessionStatus.Initializing -> {
-                        _uiState.update { it.copy(authReady = false) }
+                        // Keep offline-hydrated vault visible when a cached session already loaded.
+                        if (_uiState.value.userId == null) {
+                            _uiState.update { it.copy(authReady = false) }
+                        }
                     }
 
                     is SessionStatus.Authenticated -> {
+                        signingOut = false
                         val userId = status.session.user?.id ?: repository.currentUserId()
                         val previousUserId = _uiState.value.userId
                         _uiState.update {
                             it.copy(
                                 authReady = true,
+                                hasStoredSession = userId != null,
                                 userId = userId,
                             )
                         }
-                        if (userId != null && (userId != previousUserId || itNeedsInitialLoad())) {
-                            startLibrarySession(userId)
-                        } else if (userId == null) {
-                            clearLibrarySession()
+                        if (userId != null) {
+                            localStore.setLastUserId(userId)
+                            if (userId != previousUserId || realtimeJob == null) {
+                                startLibrarySession(userId)
+                            }
+                        } else {
+                            clearLibrarySession(wipeLocalData = false, userIdToWipe = previousUserId)
                         }
                     }
 
-                    is SessionStatus.NotAuthenticated,
                     is SessionStatus.RefreshFailure -> {
-                        clearLibrarySession()
+                        val isTransient = status.cause is RefreshFailureCause.NetworkError ||
+                            status.cause is RefreshFailureCause.InternalServerError
+                        val cachedUserId = _uiState.value.userId
+                            ?: localStore.getLastUserId()
+                            ?: repository.loadCachedSessionUserId()
+
+                        if (isTransient && cachedUserId != null && !signingOut) {
+                            val cachedSnapshot = localStore.loadSnapshot(cachedUserId)
+                            _uiState.update { state ->
+                                state.copy(
+                                    authReady = true,
+                                    hasStoredSession = true,
+                                    userId = cachedUserId,
+                                    categories = if (state.categories.isEmpty()) cachedSnapshot.categories else state.categories,
+                                    bookmarks = if (state.bookmarks.isEmpty()) cachedSnapshot.bookmarks else state.bookmarks,
+                                    isVaultPending = false,
+                                )
+                            }
+                            VaultSyncScheduler.enqueueSync(getApplication())
+                        } else {
+                            clearLibrarySession(wipeLocalData = true, userIdToWipe = cachedUserId)
+                            _uiState.update {
+                                it.copy(
+                                    authReady = true,
+                                    hasStoredSession = false,
+                                    userId = null,
+                                    recoveryMode = false,
+                                )
+                            }
+                        }
+                    }
+
+                    is SessionStatus.NotAuthenticated -> {
+                        val previousUserId = _uiState.value.userId ?: localStore.getLastUserId()
+                        signingOut = false
+                        clearLibrarySession(wipeLocalData = true, userIdToWipe = previousUserId)
                         _uiState.update {
                             it.copy(
                                 authReady = true,
+                                hasStoredSession = false,
                                 userId = null,
                                 recoveryMode = false,
                             )
@@ -139,22 +264,40 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun itNeedsInitialLoad(): Boolean =
-        realtimeJob == null && _uiState.value.categories.isEmpty() && _uiState.value.bookmarks.isEmpty()
-
     private fun startLibrarySession(userId: String) {
-        loadLibrary(userId, showSkeleton = true)
-        subscribeRealtime(userId)
+        viewModelScope.launch {
+            val cachedSnapshot = localStore.loadSnapshot(userId)
+            val hasSynced = localStore.hasSyncedBefore(userId)
+            val showSkeleton = !hasSynced && cachedSnapshot.bookmarks.isEmpty() && cachedSnapshot.categories.isEmpty()
+            _uiState.update { state ->
+                state.copy(
+                    categories = cachedSnapshot.categories,
+                    bookmarks = cachedSnapshot.bookmarks,
+                    isVaultPending = showSkeleton,
+                )
+            }
+            triggerSync(userId, showSkeletonIfEmpty = showSkeleton)
+            subscribeRealtime(userId)
+        }
     }
 
-    private fun clearLibrarySession() {
-        loadSeq++
+    private fun clearLibrarySession(wipeLocalData: Boolean, userIdToWipe: String?) {
         realtimeJob?.cancel()
         realtimeJob = null
         val channelToClose = activeRealtimeChannel
         activeRealtimeChannel = null
+        VaultSyncScheduler.cancelAll(getApplication())
         if (channelToClose != null) {
             viewModelScope.launch { repository.closeRealtimeChannel(channelToClose) }
+        }
+        if (wipeLocalData) {
+            viewModelScope.launch {
+                if (userIdToWipe != null) {
+                    localStore.clearUserData(userIdToWipe)
+                } else {
+                    localStore.clearAll()
+                }
+            }
         }
         _uiState.update {
             it.copy(
@@ -185,58 +328,83 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 activeRealtimeChannel = channel
                 flow.debounce(150L).collect {
                     if (_uiState.value.userId == userId) {
-                        loadLibrary(userId, showSkeleton = false)
+                        triggerSync(userId, showSkeletonIfEmpty = false)
                     }
                 }
             } catch (_: Exception) {
-                // Silent fallback; manual actions & retry continue working
+                // Silent fallback; local cache & WorkManager retry continue working
             }
         }
     }
 
     fun reloadLibrary() {
         val userId = _uiState.value.userId ?: return
-        loadLibrary(userId, showSkeleton = true)
+        val hasLocalData = _uiState.value.bookmarks.isNotEmpty() || _uiState.value.categories.isNotEmpty()
+        triggerSync(userId, showSkeletonIfEmpty = !hasLocalData)
     }
 
-    private fun loadLibrary(userId: String, showSkeleton: Boolean) {
-        val seq = ++loadSeq
-        if (showSkeleton) {
+    private fun triggerSync(userId: String, showSkeletonIfEmpty: Boolean) {
+        if (showSkeletonIfEmpty) {
             _uiState.update { it.copy(isVaultPending = true, errorMessage = null) }
         }
 
         viewModelScope.launch {
-            try {
-                val snapshot = repository.fetchLibraryData(userId)
-                if (seq != loadSeq || _uiState.value.userId != userId) return@launch
-
-                _uiState.update { state ->
-                    val categoryStillExists = state.selectedCategoryId == null ||
-                        snapshot.categories.any { it.id == state.selectedCategoryId }
-                    state.copy(
-                        categories = snapshot.categories,
-                        bookmarks = snapshot.bookmarks,
-                        selectedCategoryId = if (categoryStillExists) state.selectedCategoryId else null,
-                        schemaMissing = false,
-                        errorMessage = null,
-                        isVaultPending = false,
-                    )
+            when (val outcome = syncManager.syncNow(userId)) {
+                is SyncOutcome.Success -> {
+                    if (_uiState.value.userId != userId) return@launch
+                    _uiState.update { state ->
+                        val categoryStillExists = state.selectedCategoryId == null ||
+                            outcome.snapshot.categories.any { it.id == state.selectedCategoryId }
+                        state.copy(
+                            categories = outcome.snapshot.categories,
+                            bookmarks = outcome.snapshot.bookmarks,
+                            selectedCategoryId = if (categoryStillExists) state.selectedCategoryId else null,
+                            schemaMissing = false,
+                            errorMessage = null,
+                            isVaultPending = false,
+                        )
+                    }
                 }
-            } catch (err: Exception) {
-                if (seq != loadSeq || _uiState.value.userId != userId) return@launch
-                val missing = SupabaseVaultRepository.isSchemaMissingError(err)
-                _uiState.update {
-                    it.copy(
-                        schemaMissing = missing,
-                        errorMessage = if (missing) {
-                            null
-                        } else {
-                            SupabaseVaultRepository.formatSupabaseError(err, "Unable to load your bookmarks.")
-                        },
-                        isVaultPending = false,
-                    )
+
+                SyncOutcome.SchemaMissing -> {
+                    if (_uiState.value.userId != userId) return@launch
+                    val hasLocalData = _uiState.value.bookmarks.isNotEmpty() || _uiState.value.categories.isNotEmpty()
+                    _uiState.update {
+                        it.copy(
+                            schemaMissing = !hasLocalData,
+                            errorMessage = if (hasLocalData) {
+                                "Database tables not found on server. Showing your saved bookmarks."
+                            } else {
+                                null
+                            },
+                            isVaultPending = false,
+                        )
+                    }
+                }
+
+                is SyncOutcome.RetryLater -> {
+                    if (_uiState.value.userId != userId) return@launch
+                    _uiState.update { it.copy(isVaultPending = false) }
+                    VaultSyncScheduler.enqueueSync(getApplication())
+                }
+
+                is SyncOutcome.Error -> {
+                    if (_uiState.value.userId != userId) return@launch
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = outcome.message,
+                            isVaultPending = false,
+                        )
+                    }
                 }
             }
+        }
+    }
+
+    private fun scheduleOrSync(userId: String) {
+        VaultSyncScheduler.enqueueSync(getApplication())
+        if (VaultSyncScheduler.isOnline(getApplication())) {
+            triggerSync(userId, showSkeletonIfEmpty = false)
         }
     }
 
@@ -314,7 +482,15 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signOut() {
+        val userId = _uiState.value.userId
+        signingOut = true
+        VaultSyncScheduler.cancelAll(getApplication())
         viewModelScope.launch {
+            if (userId != null) {
+                localStore.clearUserData(userId)
+            } else {
+                localStore.clearAll()
+            }
             repository.signOut()
         }
     }
@@ -324,7 +500,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             ?: throw IllegalStateException("Please sign in again to save bookmarks.")
 
         if (editingId != null) {
-            val updated = repository.updateBookmark(userId, editingId, input)
+            val updated = localStore.updateBookmarkLocal(userId, editingId, input)
             _uiState.update { state ->
                 state.copy(
                     bookmarks = SupabaseVaultRepository.sortBookmarks(
@@ -334,13 +510,14 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             }
             pushToast("Bookmark updated.")
         } else {
-            val created = repository.createBookmark(userId, input)
+            val created = localStore.createBookmarkLocal(userId, UUID.randomUUID().toString(), input)
             _uiState.update { state ->
                 val deduped = listOf(created) + state.bookmarks.filterNot { it.id == created.id }
                 state.copy(bookmarks = SupabaseVaultRepository.sortBookmarks(deduped))
             }
             pushToast("Bookmark saved.")
         }
+        scheduleOrSync(userId)
     }
 
     fun toggleFavorite(bookmark: Bookmark) {
@@ -356,54 +533,35 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            try {
-                val updated = repository.setBookmarkFavorite(userId, bookmark.id, nextFavorite)
+            val updated = localStore.setBookmarkFavoriteLocal(userId, bookmark.id, nextFavorite)
+            if (updated != null) {
                 _uiState.update { state ->
                     state.copy(
                         bookmarks = state.bookmarks.map { if (it.id == updated.id) updated else it },
                     )
                 }
-            } catch (err: Exception) {
-                _uiState.update { state ->
-                    state.copy(
-                        bookmarks = state.bookmarks.map {
-                            if (it.id == bookmark.id) it.copy(is_favorite = bookmark.is_favorite) else it
-                        },
-                    )
-                }
-                pushToast(
-                    SupabaseVaultRepository.formatSupabaseError(err, "Failed to update favorite."),
-                    ToastTone.ERROR,
-                )
+                scheduleOrSync(userId)
             }
         }
     }
 
     fun deleteBookmark(bookmark: Bookmark) {
         val userId = _uiState.value.userId ?: return
-        val previous = _uiState.value.bookmarks
         _uiState.update { state ->
             state.copy(bookmarks = state.bookmarks.filterNot { it.id == bookmark.id })
         }
 
         viewModelScope.launch {
-            try {
-                repository.deleteBookmark(userId, bookmark.id)
-                pushToast("Bookmark deleted.")
-            } catch (err: Exception) {
-                _uiState.update { it.copy(bookmarks = previous) }
-                pushToast(
-                    SupabaseVaultRepository.formatSupabaseError(err, "Failed to delete bookmark."),
-                    ToastTone.ERROR,
-                )
-            }
+            localStore.deleteBookmarkLocal(userId, bookmark.id)
+            pushToast("Bookmark deleted.")
+            scheduleOrSync(userId)
         }
     }
 
     suspend fun createCategory(name: String): Category {
         val userId = _uiState.value.userId
             ?: throw IllegalStateException("Please sign in again.")
-        val created = repository.createCategory(userId, name)
+        val created = localStore.createCategoryLocal(userId, UUID.randomUUID().toString(), name)
         _uiState.update { state ->
             val next = SupabaseVaultRepository.sortCategories(
                 state.categories.filterNot { it.id == created.id } + created,
@@ -411,13 +569,14 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(categories = next)
         }
         pushToast("Category created.")
+        scheduleOrSync(userId)
         return created
     }
 
     suspend fun renameCategory(categoryId: String, name: String) {
         val userId = _uiState.value.userId
             ?: throw IllegalStateException("Please sign in again.")
-        val updated = repository.renameCategory(userId, categoryId, name)
+        val updated = localStore.renameCategoryLocal(userId, categoryId, name)
         _uiState.update { state ->
             val next = SupabaseVaultRepository.sortCategories(
                 state.categories.map { if (it.id == categoryId) updated else it },
@@ -425,12 +584,13 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(categories = next)
         }
         pushToast("Category renamed.")
+        scheduleOrSync(userId)
     }
 
     suspend fun deleteCategory(categoryId: String) {
         val userId = _uiState.value.userId
             ?: throw IllegalStateException("Please sign in again.")
-        repository.deleteCategory(userId, categoryId)
+        localStore.deleteCategoryLocal(userId, categoryId)
         _uiState.update { state ->
             state.copy(
                 categories = state.categories.filterNot { it.id == categoryId },
@@ -441,6 +601,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         pushToast("Category deleted.")
+        scheduleOrSync(userId)
     }
 
     private fun checkForAppUpdate() {

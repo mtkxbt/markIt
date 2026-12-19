@@ -30,7 +30,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -284,34 +283,42 @@ internal fun BookmarkSkeletonCard() {
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.7f)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(palette.surfaceSubtle.copy(alpha = pulse)),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(palette.surfaceSubtle.copy(alpha = pulse)),
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(palette.surfaceSubtle.copy(alpha = pulse)),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(palette.surfaceSubtle.copy(alpha = pulse)),
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .width(120.dp)
                     .height(14.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(palette.surfaceSubtle.copy(alpha = pulse)),
-            )
-            HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .height(16.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(palette.surfaceSubtle.copy(alpha = pulse)),
-            )
-            Box(
-                modifier = Modifier
-                    .width(140.dp)
-                    .height(12.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(palette.surfaceSubtle.copy(alpha = pulse)),
             )

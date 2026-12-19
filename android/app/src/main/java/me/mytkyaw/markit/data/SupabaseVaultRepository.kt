@@ -32,11 +32,11 @@ import kotlinx.serialization.json.Json
 import me.mytkyaw.markit.BuildConfig
 import me.mytkyaw.markit.model.Bookmark
 import me.mytkyaw.markit.model.BookmarkInput
-import me.mytkyaw.markit.model.BookmarkInsertPayload
 import me.mytkyaw.markit.model.BookmarkUpdatePayload
+import me.mytkyaw.markit.model.BookmarkUpsertPayload
 import me.mytkyaw.markit.model.Category
-import me.mytkyaw.markit.model.CategoryInsertPayload
 import me.mytkyaw.markit.model.CategoryRenamePayload
+import me.mytkyaw.markit.model.CategoryUpsertPayload
 import me.mytkyaw.markit.model.FavoriteTogglePayload
 import java.text.Collator
 import java.time.Instant
@@ -60,6 +60,8 @@ class SupabaseVaultRepository(context: Context) {
             !key.contains("YOUR_SUPABASE", ignoreCase = true)
     }
 
+    private val sessionManager = KeystoreSessionManager(appContext)
+
     private val client: SupabaseClient? = if (isConfigured) {
         createSupabaseClient(
             supabaseUrl = BuildConfig.SUPABASE_URL.trim(),
@@ -78,7 +80,7 @@ class SupabaseVaultRepository(context: Context) {
                 scheme = "markit"
                 host = "auth-callback"
                 flowType = FlowType.PKCE
-                sessionManager = KeystoreSessionManager(appContext)
+                sessionManager = this@SupabaseVaultRepository.sessionManager
             }
             install(Postgrest)
             install(Realtime)
@@ -87,10 +89,22 @@ class SupabaseVaultRepository(context: Context) {
         null
     }
 
+    val hasStoredSession: Boolean
+        get() = isConfigured && KeystoreSessionManager.hasStoredSession(appContext)
+
     val sessionStatusFlow: StateFlow<SessionStatus>?
         get() = client?.auth?.sessionStatus
 
     fun currentUserId(): String? = client?.auth?.currentUserOrNull()?.id
+
+    suspend fun loadCachedSessionUserId(): String? {
+        if (!isConfigured) return null
+        return try {
+            sessionManager.loadSession()?.user?.id
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun handleDeepLink(intent: Intent?) {
         val supabase = client ?: return
@@ -192,18 +206,30 @@ class SupabaseVaultRepository(context: Context) {
         )
     }
 
-    suspend fun createCategory(userId: String, rawName: String): Category {
+    suspend fun upsertCategory(payload: CategoryUpsertPayload): Category {
         val supabase = requireClient()
-        val cleanName = rawName.trim().take(40)
+        val cleanName = payload.name.trim().take(40)
         require(cleanName.isNotEmpty()) { "Category name cannot be empty." }
         return supabase.from("categories")
-            .insert(CategoryInsertPayload(user_id = userId, name = cleanName)) {
+            .upsert(payload.copy(name = cleanName)) {
+                onConflict = "id"
                 select()
             }
             .decodeSingle<Category>()
     }
 
-    suspend fun renameCategory(userId: String, categoryId: String, rawName: String): Category {
+    suspend fun findCategoryByNameIgnoreCase(userId: String, name: String): Category? {
+        val supabase = requireClient()
+        val target = name.trim()
+        return supabase.from("categories")
+            .select {
+                filter { eq("user_id", userId) }
+            }
+            .decodeList<Category>()
+            .firstOrNull { it.name.equals(target, ignoreCase = true) }
+    }
+
+    suspend fun renameCategoryOrNull(userId: String, categoryId: String, rawName: String): Category? {
         val supabase = requireClient()
         val cleanName = rawName.trim().take(40)
         require(cleanName.isNotEmpty()) { "Category name cannot be empty." }
@@ -215,7 +241,7 @@ class SupabaseVaultRepository(context: Context) {
                 }
                 select()
             }
-            .decodeSingle<Category>()
+            .decodeSingleOrNull<Category>()
     }
 
     suspend fun deleteCategory(userId: String, categoryId: String) {
@@ -229,27 +255,17 @@ class SupabaseVaultRepository(context: Context) {
             }
     }
 
-    suspend fun createBookmark(userId: String, input: BookmarkInput): Bookmark {
+    suspend fun upsertBookmark(payload: BookmarkUpsertPayload): Bookmark {
         val supabase = requireClient()
         return supabase.from("bookmarks")
-            .insert(
-                BookmarkInsertPayload(
-                    user_id = userId,
-                    category_id = input.category_id,
-                    url = input.url,
-                    domain = input.domain,
-                    title = input.title,
-                    note = input.note,
-                    tags = input.tags,
-                    is_favorite = input.is_favorite,
-                ),
-            ) {
+            .upsert(payload) {
+                onConflict = "id"
                 select()
             }
             .decodeSingle<Bookmark>()
     }
 
-    suspend fun updateBookmark(userId: String, id: String, input: BookmarkInput): Bookmark {
+    suspend fun updateBookmarkOrNull(userId: String, id: String, input: BookmarkInput): Bookmark? {
         val supabase = requireClient()
         return supabase.from("bookmarks")
             .update(
@@ -269,10 +285,10 @@ class SupabaseVaultRepository(context: Context) {
                 }
                 select()
             }
-            .decodeSingle<Bookmark>()
+            .decodeSingleOrNull<Bookmark>()
     }
 
-    suspend fun setBookmarkFavorite(userId: String, id: String, isFavorite: Boolean): Bookmark {
+    suspend fun setBookmarkFavoriteOrNull(userId: String, id: String, isFavorite: Boolean): Bookmark? {
         val supabase = requireClient()
         return supabase.from("bookmarks")
             .update(FavoriteTogglePayload(is_favorite = isFavorite)) {
@@ -282,7 +298,7 @@ class SupabaseVaultRepository(context: Context) {
                 }
                 select()
             }
-            .decodeSingle<Bookmark>()
+            .decodeSingleOrNull<Bookmark>()
     }
 
     suspend fun deleteBookmark(userId: String, id: String) {

@@ -37,6 +37,7 @@ import me.mytkyaw.markit.ui.components.CategoryManagerModal
 import me.mytkyaw.markit.ui.components.ConfirmDeleteDialog
 import me.mytkyaw.markit.ui.components.ToastStackOverlay
 import me.mytkyaw.markit.ui.components.UpdateAvailableDialog
+import me.mytkyaw.markit.ui.components.VaultLoadingSkeleton
 import me.mytkyaw.markit.ui.components.VaultScreen
 import me.mytkyaw.markit.ui.theme.MarkItTheme
 import me.mytkyaw.markit.ui.theme.ThemeMode
@@ -131,7 +132,14 @@ private fun MarkItApp(viewModel: VaultViewModel) {
                 }
 
                 !uiState.authReady -> {
-                    AuthLoadingSkeleton()
+                    if (uiState.hasStoredSession) {
+                        VaultLoadingSkeleton(
+                            themeMode = themeMode,
+                            onToggleTheme = toggleTheme,
+                        )
+                    } else {
+                        AuthLoadingSkeleton()
+                    }
                 }
 
                 uiState.userId == null || uiState.recoveryMode -> {
