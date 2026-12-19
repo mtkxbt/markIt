@@ -118,9 +118,17 @@ class SupabaseVaultRepository(context: Context) {
 
     suspend fun signIn(email: String, password: String) {
         val supabase = requireClient()
-        supabase.auth.signInWith(Email) {
-            this.email = email.trim()
-            this.password = password
+        try {
+            supabase.auth.signInWith(Email) {
+                this.email = email.trim()
+                this.password = password
+            }
+        } catch (err: Exception) {
+            val msg = err.message.orEmpty()
+            if (msg.contains("invalid login credentials", ignoreCase = true)) {
+                throw IllegalStateException("Invalid email or password.")
+            }
+            throw err
         }
     }
 
@@ -173,11 +181,13 @@ class SupabaseVaultRepository(context: Context) {
     suspend fun signOut() {
         val supabase = client ?: return
         try {
-            supabase.realtime.disconnect()
+            supabase.auth.signOut(SignOutScope.LOCAL)
         } catch (_: Exception) {
         }
         try {
-            supabase.auth.signOut(SignOutScope.LOCAL)
+            if (supabase.auth.currentSessionOrNull() == null) {
+                supabase.realtime.disconnect()
+            }
         } catch (_: Exception) {
         }
     }

@@ -319,6 +319,8 @@ fun AuthGateScreen(
                             ) {
                                 Text(
                                     text = error.orEmpty(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center,
                                     fontSize = 12.sp,
                                     lineHeight = 19.5.sp,
                                     color = palette.danger,

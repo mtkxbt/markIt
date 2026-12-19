@@ -247,9 +247,12 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     is SessionStatus.NotAuthenticated -> {
-                        val previousUserId = _uiState.value.userId ?: localStore.getLastUserId()
+                        val alreadySigningOut = signingOut
                         signingOut = false
-                        clearLibrarySession(wipeLocalData = true, userIdToWipe = previousUserId)
+                        if (!alreadySigningOut) {
+                            val previousUserId = _uiState.value.userId ?: localStore.getLastUserId()
+                            clearLibrarySession(wipeLocalData = true, userIdToWipe = previousUserId)
+                        }
                         _uiState.update {
                             it.copy(
                                 authReady = true,
@@ -484,13 +487,16 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
     fun signOut() {
         val userId = _uiState.value.userId
         signingOut = true
-        VaultSyncScheduler.cancelAll(getApplication())
+        clearLibrarySession(wipeLocalData = true, userIdToWipe = userId)
+        _uiState.update {
+            it.copy(
+                authReady = true,
+                hasStoredSession = false,
+                userId = null,
+                recoveryMode = false,
+            )
+        }
         viewModelScope.launch {
-            if (userId != null) {
-                localStore.clearUserData(userId)
-            } else {
-                localStore.clearAll()
-            }
             repository.signOut()
         }
     }

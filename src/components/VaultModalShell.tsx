@@ -86,7 +86,7 @@ export function VaultModalShell({
         aria-labelledby={titleId}
         className={`animate-modal-panel w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-[18px] border border-[var(--color-border-hairline)] bg-[var(--color-surface)] shadow-md overflow-hidden`}
       >
-        <div className="px-6 py-4 border-b border-[var(--color-border-hairline)] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-4 flex items-center justify-between gap-4 shrink-0">
           <h2
             id={titleId}
             className="text-[17px] font-semibold leading-snug tracking-[-0.022em] text-[var(--color-ink)]"
@@ -107,11 +107,11 @@ export function VaultModalShell({
         </div>
 
         {onSubmit ? (
-          <form onSubmit={onSubmit} noValidate className="p-6 space-y-3.5 overflow-y-auto">
+          <form onSubmit={onSubmit} noValidate className="px-6 pb-6 pt-0 space-y-3.5 overflow-y-auto">
             {content}
           </form>
         ) : (
-          <div className="p-6 space-y-3.5 overflow-y-auto">{content}</div>
+          <div className="px-6 pb-6 pt-0 space-y-3.5 overflow-y-auto">{content}</div>
         )}
       </div>
     </div>

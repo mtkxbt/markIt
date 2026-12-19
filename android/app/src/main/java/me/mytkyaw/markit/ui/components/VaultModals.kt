@@ -262,29 +262,13 @@ fun BookmarkModal(
                     }
                 }
 
-                HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
-
                 // Body
                 Column(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (error != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(palette.dangerSoft)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = error.orEmpty(),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 19.5.sp,
-                                color = palette.danger,
-                            )
-                        }
+                        ModalErrorBanner(message = error.orEmpty())
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -705,30 +689,14 @@ fun CategoryManagerModal(
                     }
                 }
 
-                HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
-
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (error != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(palette.dangerSoft)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = error.orEmpty(),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 19.5.sp,
-                                color = palette.danger,
-                            )
-                        }
+                        ModalErrorBanner(message = error.orEmpty())
                     }
 
                     Row(
@@ -1063,29 +1031,11 @@ fun UpdateAvailableDialog(
                         )
                     }
                     Text(
-                        text = "Update available",
+                        text = "Update",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.37).sp,
                         color = palette.ink,
-                    )
-                }
-
-                if (release.releaseNotes.isNotEmpty()) {
-                    Text(
-                        text = release.releaseNotes,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = palette.inkMuted,
-                        maxLines = 6,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    Text(
-                        text = "A newer release of markIt (${release.releaseTitle}) is ready to install.",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = palette.inkMuted,
                     )
                 }
 
@@ -1213,5 +1163,25 @@ fun ToastStackOverlay(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ModalErrorBanner(message: String) {
+    val palette = LocalMarkItColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(11.dp))
+            .background(palette.dangerSoft)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = message,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 19.5.sp,
+            color = palette.danger,
+        )
     }
 }

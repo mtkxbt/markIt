@@ -1,6 +1,6 @@
 import type { Bookmark, Category, ScopeFilter } from '../types/bookmark.ts';
 
-export interface VaultCounts {
+interface VaultCounts {
   categoryCounts: Map<string, number>;
   favoritesCount: number;
   uncategorizedCount: number;

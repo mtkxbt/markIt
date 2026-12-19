@@ -1,6 +1,6 @@
 import type { Bookmark } from '../types/bookmark.ts';
 
-export interface NormalizedUrlResult {
+interface NormalizedUrlResult {
   valid: boolean;
   url: string;
   domain: string;
@@ -64,7 +64,7 @@ export function normalizeBookmarkUrl(rawInput: string): NormalizedUrlResult {
   }
 }
 
-export function getUrlComparisonKey(rawInput: string): string | null {
+function getUrlComparisonKey(rawInput: string): string | null {
   const normalized = normalizeBookmarkUrl(rawInput);
   if (!normalized.valid) return null;
 

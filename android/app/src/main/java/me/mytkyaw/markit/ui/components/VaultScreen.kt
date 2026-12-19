@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -46,8 +47,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -146,6 +150,10 @@ fun VaultScreen(
                 onSelectCategory = { catId ->
                     onSelectScope(ScopeFilter.ALL)
                     onSelectCategory(catId)
+                },
+                onClearCategoryFilter = {
+                    onSelectScope(ScopeFilter.ALL)
+                    onSelectCategory(null)
                 },
                 onToggleFavorite = onToggleFavorite,
                 onCopyLink = onCopyLink,
@@ -282,6 +290,7 @@ private fun VaultMainWorkspace(
     onSearchQueryChange: (String) -> Unit,
     onOpenAddBookmark: () -> Unit,
     onSelectCategory: (String) -> Unit,
+    onClearCategoryFilter: () -> Unit,
     onToggleFavorite: (Bookmark) -> Unit,
     onCopyLink: (Bookmark) -> Unit,
     onEditBookmark: (Bookmark) -> Unit,
@@ -303,6 +312,8 @@ private fun VaultMainWorkspace(
     val isPermissionError = uiState.errorMessage?.let { msg ->
         msg.contains("42501") || msg.contains("permission denied", ignoreCase = true)
     } == true
+
+    val activeCategory = uiState.selectedCategoryId?.let { categoriesById[it] }
 
     Box(modifier = modifier.navigationBarsPadding()) {
         LazyVerticalStaggeredGrid(
@@ -341,6 +352,45 @@ private fun VaultMainWorkspace(
                         onRetry = onRetryLoad,
                         onDismiss = onClearError,
                     )
+                }
+            }
+
+            if (activeCategory != null && !uiState.schemaMissing && !uiState.isVaultPending) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .background(palette.accentSoft, CircleShape)
+                                .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = activeCategory.name,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.accentSoft)
+                                    .clickable(onClick = onClearCategoryFilter),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Clear ${activeCategory.name} filter",
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

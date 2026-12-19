@@ -3,7 +3,7 @@ import { Check, Copy, Eye, EyeOff, Loader2, Moon, Sun } from 'lucide-react';
 import { copyTextToClipboard } from '../lib/clipboard.ts';
 import { isSupabaseConfigured, supabase } from '../lib/supabase.ts';
 
-export type AuthMode = 'signin' | 'signup' | 'forgot' | 'recovery';
+type AuthMode = 'signin' | 'signup' | 'forgot' | 'recovery';
 
 interface AuthGateProps {
   theme: 'light' | 'dark';
@@ -141,7 +141,12 @@ export function AuthGate({
           email: email.trim(),
           password,
         });
-        if (signInError) throw signInError;
+        if (signInError) {
+          if (signInError.message.toLowerCase().includes('invalid login credentials')) {
+            throw new Error('Invalid email or password.');
+          }
+          throw signInError;
+        }
       } else if (activeMode === 'signup') {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
@@ -258,7 +263,7 @@ export function AuthGate({
             {error && (
               <div
                 role="alert"
-                className="mb-4 rounded-[11px] bg-[var(--color-danger-soft)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-danger)]"
+                className="mb-4 rounded-[11px] bg-[var(--color-danger-soft)] px-3.5 py-2.5 text-center text-xs leading-relaxed text-[var(--color-danger)]"
               >
                 {error}
               </div>

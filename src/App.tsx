@@ -110,6 +110,8 @@ export default function App() {
     [categories],
   );
 
+  const activeCategory = selectedCategoryId ? categoriesById.get(selectedCategoryId) : undefined;
+
   const { categoryCounts, favoritesCount, uncategorizedCount } = useMemo(
     () => computeVaultCounts(bookmarks),
     [bookmarks],
@@ -297,6 +299,26 @@ export default function App() {
                   className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[var(--color-surface)]/40 transition-colors active:scale-95"
                 >
                   <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeCategory && !schemaMissing && !isVaultPending && (
+            <div className="flex items-center">
+              <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[var(--color-forest-soft)] pl-3 pr-1.5 py-1 text-[13px] font-medium text-[var(--color-accent-ink)]">
+                <span className="truncate">{activeCategory.name}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScope('all');
+                    setSelectedCategoryId(null);
+                  }}
+                  aria-label={`Clear ${activeCategory.name} filter`}
+                  title="Back to Bookmarks"
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--color-accent-ink)] hover:bg-[var(--color-forest)]/15 transition-colors active:scale-95"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
