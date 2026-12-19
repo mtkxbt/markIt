@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -306,7 +308,13 @@ private fun VaultMainWorkspace(
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(gridColumns),
             state = gridState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    enabled = expandedBookmarkId != null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onExpandedBookmarkChange(null) },
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
