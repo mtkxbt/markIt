@@ -1,4 +1,5 @@
 import { Moon, PanelLeft, Sun } from 'lucide-react';
+import { Tooltip } from './Tooltip.tsx';
 
 interface TopBarProps {
   theme: 'light' | 'dark';
@@ -25,27 +26,31 @@ export function TopBar({
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenLibrary}
-            aria-label="Open library"
-            className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] transition-colors active:scale-95 lg:hidden"
-          >
-            <PanelLeft className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
+          <Tooltip label="Open library" align="right" className="lg:hidden">
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              aria-label="Open library"
+              className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] transition-colors active:scale-95"
+            >
+              <PanelLeft className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] transition-colors active:scale-95"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
-            ) : (
-              <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
-            )}
-          </button>
+          <Tooltip label={theme === 'dark' ? 'Light mode' : 'Dark mode'} align="right">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] transition-colors active:scale-95"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
+              ) : (
+                <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
+            </button>
+          </Tooltip>
         </div>
       </div>
     </header>

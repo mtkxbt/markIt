@@ -2,6 +2,7 @@ package me.mytkyaw.markit.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,22 +20,31 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +73,13 @@ internal fun TaxonomyRailContent(
     onSignOut: () -> Unit,
 ) {
     val palette = LocalMarkItColors.current
+    var categoryQuery by remember { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
+
+    val filteredCategories = remember(categories, categoryQuery) {
+        val q = categoryQuery.trim()
+        if (q.isEmpty()) categories else categories.filter { it.name.contains(q, ignoreCase = true) }
+    }
 
     Column(
         modifier = Modifier
@@ -131,44 +148,115 @@ internal fun TaxonomyRailContent(
 
             HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val dashColor = palette.borderHairline
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
-                        .drawBehind {
-                            drawRoundRect(
-                                color = dashColor,
-                                cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx()),
-                                style = Stroke(
-                                    width = 1.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
-                                ),
-                            )
-                        }
-                        .clickable { onOpenCategoryManager() }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = palette.inkMuted,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Text(
-                        text = "Create category",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.inkMuted,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .clip(CircleShape)
+                            .background(palette.canvas.copy(alpha = 0.45f))
+                            .border(
+                                1.dp,
+                                if (searchFocused) palette.focusRing else palette.borderHairline,
+                                CircleShape,
+                            )
+                            .padding(start = 12.dp, end = if (categoryQuery.isNotEmpty()) 4.dp else 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = palette.inkMuted,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (categoryQuery.isEmpty()) {
+                                Text(
+                                    text = "Search Category",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 13.sp,
+                                    color = palette.inkMuted.copy(alpha = 0.7f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = categoryQuery,
+                                onValueChange = { categoryQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 13.sp,
+                                    color = palette.ink,
+                                ),
+                                cursorBrush = SolidColor(palette.accent),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { searchFocused = it.isFocused },
+                            )
+                        }
+                        if (categoryQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { categoryQuery = "" },
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Clear category search",
+                                    tint = palette.inkMuted,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    MarkItTooltip(label = "Create category") {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .drawBehind {
+                                    drawCircle(
+                                        color = dashColor,
+                                        style = Stroke(
+                                            width = 1.dp.toPx(),
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+                                        ),
+                                    )
+                                }
+                                .clickable { onOpenCategoryManager() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Create category",
+                                tint = palette.inkMuted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                 }
 
-                if (categories.isNotEmpty()) {
+                if (categories.isNotEmpty() && filteredCategories.isEmpty()) {
+                    Text(
+                        text = "No matching categories",
+                        fontSize = 12.sp,
+                        color = palette.inkMuted,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                } else if (filteredCategories.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        categories.forEach { cat ->
+                        filteredCategories.forEach { cat ->
                             val isSelected = selectedCategoryId == cat.id
                             ScopeItemRow(
                                 label = cat.name,

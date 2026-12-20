@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { Plus, Search, X } from 'lucide-react';
+import { Tooltip } from './Tooltip.tsx';
 
 interface SearchAddBarProps {
   query: string;
@@ -63,15 +64,16 @@ export function SearchAddBar({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onAddClick}
-        aria-label="Add Bookmark"
-        title="Add Bookmark (N)"
-        className="flex h-11 w-11 shrink-0 items-center justify-center text-[var(--color-on-forest)] bg-[var(--color-forest)] hover:bg-[var(--color-forest-hover)] border border-[var(--color-forest-border)] rounded-full transition-colors active:scale-95"
-      >
-        <Plus className="w-5 h-5" aria-hidden="true" />
-      </button>
+      <Tooltip label="Add bookmark (N)" align="right" className="shrink-0">
+        <button
+          type="button"
+          onClick={onAddClick}
+          aria-label="Add Bookmark"
+          className="flex h-11 w-11 items-center justify-center text-[var(--color-on-forest)] bg-[var(--color-forest)] hover:bg-[var(--color-forest-hover)] border border-[var(--color-forest-border)] rounded-full transition-colors active:scale-95"
+        >
+          <Plus className="w-5 h-5" aria-hidden="true" />
+        </button>
+      </Tooltip>
     </div>
   );
 }

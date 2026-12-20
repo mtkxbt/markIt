@@ -1,5 +1,7 @@
-import { LogOut, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { LogOut, Plus, Search, X } from 'lucide-react';
 import type { Category, ScopeFilter } from '../types/bookmark.ts';
+import { Tooltip } from './Tooltip.tsx';
 
 interface TaxonomyRailProps {
   totalCount: number;
@@ -30,6 +32,14 @@ export function TaxonomyRail({
   onSignOut,
   onCloseMobile,
 }: TaxonomyRailProps) {
+  const [categoryQuery, setCategoryQuery] = useState('');
+
+  const filteredCategories = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((cat) => cat.name.toLowerCase().includes(q));
+  }, [categories, categoryQuery]);
+
   return (
     <div className="flex flex-col h-full bg-[var(--color-surface)] text-[var(--color-ink)]">
       {onCloseMobile && (
@@ -88,50 +98,93 @@ export function TaxonomyRail({
         </section>
 
         {/* Categories */}
-        <section className="pt-4 border-t border-[var(--color-border-hairline)] space-y-2">
-          <button
-            type="button"
-            onClick={onOpenCategoryManager}
-            className="w-full flex items-center gap-2 px-3 py-2 text-[14px] font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-accent-ink)] border border-dashed border-[var(--color-border-hairline)] rounded-[11px] transition-colors active:scale-95"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Create category</span>
-          </button>
+        <section className="pt-4 border-t border-[var(--color-border-hairline)] space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search
+                className="w-3.5 h-3.5 text-[var(--color-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                role="searchbox"
+                aria-label="Search Category"
+                value={categoryQuery}
+                onChange={(e) => setCategoryQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && categoryQuery) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setCategoryQuery('');
+                  }
+                }}
+                placeholder="Search Category"
+                className={`w-full h-9 pl-8 ${categoryQuery ? 'pr-7' : 'pr-3'} text-[13px] bg-[var(--color-canvas)]/45 border border-[var(--color-border-hairline)] rounded-full text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:outline-none focus:border-[var(--color-focus-ring)]`}
+              />
+              {categoryQuery && (
+                <button
+                  type="button"
+                  onClick={() => setCategoryQuery('')}
+                  aria-label="Clear category search"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] transition-colors active:scale-95"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
 
-          {categories.length > 0 && (
-            <div className="space-y-1">
-              {categories.map((cat) => {
-                const isSelected = selectedCategoryId === cat.id;
-                const count = categoryCounts.get(cat.id) ?? 0;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectScope('all');
-                      onSelectCategory(isSelected ? null : cat.id);
-                      onCloseMobile?.();
-                    }}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-[14px] rounded-[11px] transition-colors active:scale-95 ${
-                      isSelected
-                        ? 'bg-[var(--color-forest-soft)] text-[var(--color-accent-ink)] font-semibold'
-                        : 'font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]'
-                    }`}
-                  >
-                    <span className="truncate">{cat.name}</span>
-                    <span
-                      className={`font-mono text-[11px] tabular-nums px-2 py-0.5 rounded-full shrink-0 ${
+            <Tooltip label="Create category" align="right" className="shrink-0">
+              <button
+                type="button"
+                onClick={onOpenCategoryManager}
+                aria-label="Create category"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-dashed border-[var(--color-border-hairline)] text-[var(--color-ink-muted)] hover:border-[var(--color-focus-ring)] hover:text-[var(--color-accent-ink)] transition-colors active:scale-95"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </div>
+
+          {categories.length > 0 && filteredCategories.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-[var(--color-ink-muted)]">
+              No matching categories
+            </p>
+          ) : (
+            filteredCategories.length > 0 && (
+              <div className="space-y-1">
+                {filteredCategories.map((cat) => {
+                  const isSelected = selectedCategoryId === cat.id;
+                  const count = categoryCounts.get(cat.id) ?? 0;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectScope('all');
+                        onSelectCategory(isSelected ? null : cat.id);
+                        onCloseMobile?.();
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-[14px] rounded-[11px] transition-colors active:scale-95 ${
                         isSelected
-                          ? 'bg-[var(--color-forest-soft)] text-[var(--color-accent-ink)]'
-                          : 'text-[var(--color-ink-muted)]'
+                          ? 'bg-[var(--color-forest-soft)] text-[var(--color-accent-ink)] font-semibold'
+                          : 'font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]'
                       }`}
                     >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <span className="truncate">{cat.name}</span>
+                      <span
+                        className={`font-mono text-[11px] tabular-nums px-2 py-0.5 rounded-full shrink-0 ${
+                          isSelected
+                            ? 'bg-[var(--color-forest-soft)] text-[var(--color-accent-ink)]'
+                            : 'text-[var(--color-ink-muted)]'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )
           )}
         </section>
       </div>

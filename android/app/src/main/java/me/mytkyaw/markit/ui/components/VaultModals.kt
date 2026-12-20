@@ -264,7 +264,7 @@ fun BookmarkModal(
 
                 // Body
                 Column(
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 20.dp),
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (error != null) {
@@ -358,18 +358,18 @@ fun BookmarkModal(
                     )
                 }
 
-                HorizontalDivider(color = palette.borderHairline, thickness = 1.dp)
-
                 // Footer
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Surface(
                         onClick = onDismiss,
-                        modifier = Modifier.height(40.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp),
                         shape = CircleShape,
                         color = palette.pearl,
                         border = BorderStroke(1.dp, palette.borderHairline),
@@ -390,7 +390,9 @@ fun BookmarkModal(
                     Button(
                         onClick = { handleSave() },
                         enabled = !saving,
-                        modifier = Modifier.height(40.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp),
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.accent,

@@ -44,11 +44,15 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +70,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -290,33 +297,37 @@ internal fun VaultTopBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (showDrawerButton) {
+                    MarkItTooltip(label = "Open library") {
+                        IconButton(
+                            onClick = onOpenLibrary,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                        ) {
+                            Icon(
+                                imageVector = PanelLeftVector,
+                                contentDescription = "Open library",
+                                tint = palette.inkMuted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+
+                MarkItTooltip(label = if (themeMode == ThemeMode.DARK) "Light mode" else "Dark mode") {
                     IconButton(
-                        onClick = onOpenLibrary,
+                        onClick = onToggleTheme,
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(8.dp)),
                     ) {
                         Icon(
-                            imageVector = PanelLeftVector,
-                            contentDescription = "Open library",
+                            imageVector = if (themeMode == ThemeMode.DARK) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = if (themeMode == ThemeMode.DARK) "Switch to light mode" else "Switch to dark mode",
                             tint = palette.inkMuted,
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                }
-
-                IconButton(
-                    onClick = onToggleTheme,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                ) {
-                    Icon(
-                        imageVector = if (themeMode == ThemeMode.DARK) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = if (themeMode == ThemeMode.DARK) "Switch to light mode" else "Switch to dark mode",
-                        tint = palette.inkMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
                 }
             }
         }
@@ -407,20 +418,22 @@ internal fun SearchAddBar(
             }
         }
 
-        Surface(
-            onClick = onAddClick,
-            modifier = Modifier.size(44.dp),
-            shape = CircleShape,
-            color = palette.accent,
-            border = if (palette.isDark) BorderStroke(1.dp, palette.accentBorder) else null,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "Add Bookmark",
-                    tint = palette.onAccent,
-                    modifier = Modifier.size(20.dp),
-                )
+        MarkItTooltip(label = "Add bookmark") {
+            Surface(
+                onClick = onAddClick,
+                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
+                color = palette.accent,
+                border = if (palette.isDark) BorderStroke(1.dp, palette.accentBorder) else null,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Add Bookmark",
+                        tint = palette.onAccent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }
@@ -624,6 +637,55 @@ internal fun rememberPulseAlpha(): Float {
         label = "pulse_alpha",
     )
     return alpha
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MarkItTooltip(
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    val palette = LocalMarkItColors.current
+    val tooltipState = rememberTooltipState(isPersistent = false)
+
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = palette.surface,
+                border = BorderStroke(1.dp, palette.borderHairline),
+                shadowElevation = 2.dp,
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = InterFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 14.sp,
+                    color = palette.ink,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+        },
+        state = tooltipState,
+        focusable = false,
+    ) {
+        Box(
+            modifier = Modifier.pointerInput(tooltipState) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press && tooltipState.isVisible) {
+                            tooltipState.dismiss()
+                        }
+                    }
+                }
+            },
+        ) {
+            content()
+        }
+    }
 }
 
 private val PanelLeftVector: ImageVector by lazy {
